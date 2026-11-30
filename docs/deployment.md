@@ -3,13 +3,13 @@
 CareerFit runs as a free public demo for a portfolio, in one environment named **staging**. Every part
 is on a free plan; no payment card is attached to any of them.
 
-| Part                     | Where                                                                    | How it deploys                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Web app                  | Vercel Hobby, project `careerfit-demo`                                   | GitHub Actions builds and deploys it; Vercel's own Git deploys are off (`apps/web/vercel.json`) |
-| API and its AI jobs      | Modal Starter ($30 of free credits a month), app `careerfit-demo`        | GitHub Actions runs `modal deploy deploy/modal_app.py`                                          |
-| AI model                 | OpenRouter, a free model (`OPENROUTER_MODEL`)                            | Nothing to deploy                                                                               |
-| Database, sign-in, files | Supabase free, the existing project (`lycbtrlbgouloozdcwuy`)             | Migrations run in GitHub Actions before each deploy                                             |
-| Errors, analytics        | Sentry and PostHog free plans (optional)                                 | Reports carry no personal data                                                                  |
+| Part                     | Where                                                             | How it deploys                                                                                  |
+| ------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Web app                  | Vercel Hobby, project `careerfit-demo`                            | GitHub Actions builds and deploys it; Vercel's own Git deploys are off (`apps/web/vercel.json`) |
+| API and its AI jobs      | Modal Starter ($30 of free credits a month), app `careerfit-demo` | GitHub Actions runs `modal deploy deploy/modal_app.py`                                          |
+| AI model                 | OpenRouter, a free model (`OPENROUTER_MODEL`)                     | Nothing to deploy                                                                               |
+| Database, sign-in, files | Supabase free, the existing project (`lycbtrlbgouloozdcwuy`)      | Migrations run in GitHub Actions before each deploy                                             |
+| Errors, analytics        | Sentry and PostHog free plans (optional)                          | Reports carry no personal data                                                                  |
 
 Addresses: web `https://careerfit-demo.vercel.app`, API
 `https://sadulloevshokhjakhon--careerfit-demo-api.us-east.modal.run`.
@@ -43,20 +43,20 @@ themselves; see [runbook.md](runbook.md#a-migration-broke-something).
 
 Its settings are the Modal secret **careerfit-demo** (modal.com, Secrets):
 
-| Key                                                    | Value                                                     |
-| ------------------------------------------------------ | --------------------------------------------------------- |
-| `ENVIRONMENT`                                          | `staging`                                                 |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`                  | the project's address and secret key                      |
-| `WEB_URL`                                              | `https://careerfit-demo.vercel.app`                       |
-| `ALLOWED_ORIGINS`                                      | `["https://careerfit-demo.vercel.app"]`                   |
-| `LLM_PROVIDER`, `OPENROUTER_API_KEY`                   | `openrouter` and the key                                  |
-| `OLLAMA_FALLBACK`                                      | `false` (there is no local model)                         |
-| `CELERY_TASK_ALWAYS_EAGER`, `SINGLE_INSTANCE`          | `true`, `true`                                            |
-| `RATE_LIMIT_STORAGE`, `MALWARE_SCANNER`                | `memory://`, `off`                                        |
-| `DEMO_MODE`, `DEMO_DAILY_AI_JOBS`, `DEMO_ACCOUNT_DAYS` | `true`, `15`, `30`                                        |
-| `DEMO_USER_DAILY_AI_JOBS`                              | `4`: one account's share of the day                       |
-| `LLM_DAILY_BUDGET_USD`, `LLM_USER_DAILY_BUDGET_USD`    | `0`, `0` (the model is free; the budget check isn't run)  |
-| `SENTRY_DSN`, `POSTHOG_PROJECT_TOKEN`                  | optional                                                  |
+| Key                                                    | Value                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------- |
+| `ENVIRONMENT`                                          | `staging`                                                |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`                  | the project's address and secret key                     |
+| `WEB_URL`                                              | `https://careerfit-demo.vercel.app`                      |
+| `ALLOWED_ORIGINS`                                      | `["https://careerfit-demo.vercel.app"]`                  |
+| `LLM_PROVIDER`, `OPENROUTER_API_KEY`                   | `openrouter` and the key                                 |
+| `OLLAMA_FALLBACK`                                      | `false` (there is no local model)                        |
+| `CELERY_TASK_ALWAYS_EAGER`, `SINGLE_INSTANCE`          | `true`, `true`                                           |
+| `RATE_LIMIT_STORAGE`, `MALWARE_SCANNER`                | `memory://`, `off`                                       |
+| `DEMO_MODE`, `DEMO_DAILY_AI_JOBS`, `DEMO_ACCOUNT_DAYS` | `true`, `15`, `30`                                       |
+| `DEMO_USER_DAILY_AI_JOBS`                              | `4`: one account's share of the day                      |
+| `LLM_DAILY_BUDGET_USD`, `LLM_USER_DAILY_BUDGET_USD`    | `0`, `0` (the model is free; the budget check isn't run) |
+| `SENTRY_DSN`, `POSTHOG_PROJECT_TOKEN`                  | optional                                                 |
 
 To change one: `modal secret create careerfit-demo --force KEY=value ...` with **all** keys, or edit it
 in the dashboard, then redeploy.
@@ -121,12 +121,12 @@ Already done for the current demo; these are the steps to rebuild it.
 | `VERCEL_TOKEN`                | from step 4                                                         |
 | `BACKUP_PASSPHRASE`           | a long random passphrase; keep it in your password manager too      |
 
-| Variable                             | Value                                          |
-| ------------------------------------ | ---------------------------------------------- |
-| `STAGING_API_URL`                    | the Modal address                              |
-| `STAGING_WEB_URL`                    | `https://careerfit-demo.vercel.app`            |
-| `STAGING_SUPABASE_URL`               | `https://lycbtrlbgouloozdcwuy.supabase.co`     |
-| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | the Vercel team ID and the project's ID        |
+| Variable                             | Value                                      |
+| ------------------------------------ | ------------------------------------------ |
+| `STAGING_API_URL`                    | the Modal address                          |
+| `STAGING_WEB_URL`                    | `https://careerfit-demo.vercel.app`        |
+| `STAGING_SUPABASE_URL`               | `https://lycbtrlbgouloozdcwuy.supabase.co` |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | the Vercel team ID and the project's ID    |
 
 Deploys stay skipped until `STAGING_API_URL` is set. Then your GitHub profile, Settings, Notifications,
 Actions: **Send notifications for failed workflows only**, so uptime and backup failures email you.
