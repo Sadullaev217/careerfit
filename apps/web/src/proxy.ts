@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isLocale, LOCALE_COOKIE, preferredLocale } from '@/i18n/config';
+import { API_PREFIX, proxyApi } from '@/lib/api-proxy';
 
 const PROTECTED_ROUTES = [
   '/onboarding',
@@ -14,6 +15,8 @@ const PROTECTED_ROUTES = [
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith(API_PREFIX)) return proxyApi(request);
+
   const firstSegment = pathname.split('/')[1];
   const isAuthRoute = pathname.startsWith('/auth/');
 
@@ -48,9 +51,7 @@ export async function proxy(request: NextRequest) {
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options),
         );
-        Object.entries(headers ?? {}).forEach(([name, value]) =>
-          response.headers.set(name, value),
-        );
+        Object.entries(headers ?? {}).forEach(([name, value]) => response.headers.set(name, value));
       },
     },
   });
