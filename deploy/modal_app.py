@@ -2,7 +2,8 @@
 
 One container runs the API and does the AI work right after each request (CELERY_TASK_ALWAYS_EAGER), so
 there is no Redis or Celery worker. The AI model is reached through OpenRouter. The container starts on
-the first request and stops after SCALEDOWN_SECONDS without any, so an idle demo costs nothing.
+the first request and stops after SCALEDOWN_SECONDS without any, so an idle demo costs nothing. It
+answers only requests that carry the Modal proxy token (docs/deployment.md).
 Scheduled jobs that Celery beat runs on a full server run here as Modal cron functions.
 
 Settings come from the Modal secret "careerfit-demo" (docs/deployment.md lists them).
@@ -44,7 +45,10 @@ def _use_api_code() -> None:
     timeout=1800,
 )
 @modal.concurrent(max_inputs=20)
-@modal.asgi_app()
+# Only requests with the Modal proxy token get through. Modal refuses the rest with a 401 before any
+# container starts, so they can't wake the API and spend credits. The website adds the token for
+# signed-in people (apps/web/src/lib/api-proxy.ts), the checks in GitHub Actions send it themselves.
+@modal.asgi_app(requires_proxy_auth=True)
 def api() -> Any:
     _use_api_code()
     from app.main import app as fastapi_app
