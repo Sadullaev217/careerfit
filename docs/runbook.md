@@ -40,8 +40,12 @@ day per budget. The demo uses a free model, so its budgets are 0, it doesn't run
 
 ## The site is down
 
-1. `curl -i https://<api>/health` answers 200? The first request after a quiet spell wakes the API on
-   Modal and takes about 10 seconds. If it fails, open modal.com, Apps, **careerfit-demo**: the
+1. `curl -i -H "Modal-Key: <id>" -H "Modal-Secret: <secret>" https://<api>/health` answers 200? The
+   API answers only requests with the Modal proxy token (docs/deployment.md, "How the API is
+   protected"); without it Modal says 401 `missing credentials for proxy authorization`, which is
+   expected. The first request after a quiet spell wakes the API and takes about 10 seconds. If the
+   site's own requests get 401 while you are signed in, the token in Vercel no longer matches: see "A
+   secret leaked". If it fails, open modal.com, Apps, **careerfit-demo**: the
    container's logs show why. "Unsafe settings for staging" names the key to fix in the Modal secret
    `careerfit-demo` (docs/deployment.md); then run Deploy again. If Usage shows the month's free credits
    are spent, the API stays off until the next month.
@@ -115,8 +119,10 @@ age out within 14 days.
 ## A secret leaked
 
 1. Rotate it where it was issued: Supabase (API Keys, create a new secret key, delete the old one),
-   Stripe, Vercel, Sentry, PostHog, or the deploy SSH key (remove its line from the VM's
-   `~/.ssh/authorized_keys` and make a new one).
+   Stripe, Vercel, Sentry, PostHog, the Modal proxy token (`modal workspace proxy-tokens create`, put
+   the new pair in Vercel's `MODAL_PROXY_TOKEN_ID` and `MODAL_PROXY_TOKEN_SECRET` and in the GitHub
+   secrets of the same names, redeploy, then `modal workspace proxy-tokens delete` the old one), or the
+   deploy SSH key (remove its line from the VM's `~/.ssh/authorized_keys` and make a new one).
 2. Update it in the VM's `~/careerfit/.env`, Vercel's environment variables, and GitHub's secrets.
 3. Redeploy. Check the service's logs for use you don't recognise.
 

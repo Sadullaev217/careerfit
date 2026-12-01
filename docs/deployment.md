@@ -41,6 +41,22 @@ themselves; see [runbook.md](runbook.md#a-migration-broke-something).
   `DEMO_MODE=true`. Uploads are still checked for type, size and structure, stay private, and are only
   parsed. The privacy policy says so.
 
+## How the API is protected
+
+Every request to the API on Modal, even a refused one, would start the container and spend credits. So
+the API requires a Modal **proxy token** (`requires_proxy_auth=True` in `deploy/modal_app.py`): Modal
+answers a request without it with a 401 before any container starts.
+
+- The web app and the phone app don't call Modal. They call `https://careerfit-demo.vercel.app/api/*`,
+  and the site (`apps/web/src/lib/api-proxy.ts`) checks the person's Supabase token. A valid one: the
+  site passes the request on to Modal with the proxy token. No token or a bad one: the site answers 401
+  itself and Modal never hears of it.
+- The token lives in Vercel (`MODAL_PROXY_TOKEN_ID`, `MODAL_PROXY_TOKEN_SECRET`, server-only) and in
+  GitHub's secrets of the same names, for the uptime and post-deploy checks, which call Modal directly.
+- Vercel takes at most 4.5 MB in one request, so uploads are limited to 4 MB.
+- What it doesn't stop: anyone can make a free account and send requests with its token. Rate limits per
+  account still apply.
+
 Its settings are the Modal secret **careerfit-demo** (modal.com, Secrets):
 
 | Key                                                    | Value                                                    |
@@ -87,10 +103,10 @@ it when `NEXT_PUBLIC_DEMO_MODE` and `EXPO_PUBLIC_DEMO_MODE` are `true`:
   awake.
 - **GitHub** turns off scheduled workflows in a public repository after 60 days without activity, so
   Uptime and the dependency audit stop until someone turns them back on (docs/runbook.md).
-- **Anyone can wake the API.** Each request to it, even a refused one, starts the container for 5
-  minutes. Someone requesting it every few minutes, day and night, would spend the month's credits in
-  about three weeks and the API would stop until the next month. Nothing on the free plan prevents that;
-  watch modal.com, Usage.
+- **Signed-in people can wake the API.** Anonymous requests are refused before they reach Modal (see
+  "How the API is protected"), but each request from an account starts the container for 5 minutes.
+  Someone with a free account requesting it every few minutes, day and night, would spend the month's
+  credits in about three weeks. Watch modal.com, Usage, and delete such an account in Supabase.
 
 ## Setting it up, once
 
@@ -104,9 +120,11 @@ Already done for the current demo; these are the steps to rebuild it.
 2. **OpenRouter.** https://openrouter.ai/settings/keys: create a key.
 3. **Modal.** Sign up at https://modal.com, then on your computer `uv tool install modal` and
    `modal token new`. Create the secret above, then `modal deploy deploy/modal_app.py`, which prints the
-   API's address.
+   API's address. Create the proxy token with `modal workspace proxy-tokens create --name
+careerfit-demo-vercel`; it prints the ID and secret once.
 4. **Vercel.** New project `careerfit-demo`, Root Directory `apps/web`, Next.js. Environment Variables
-   for Production and Preview: `NEXT_PUBLIC_API_URL` (the Modal address), `NEXT_PUBLIC_SUPABASE_URL`,
+   for Production: `NEXT_PUBLIC_API_URL` = `/api`, `API_UPSTREAM_URL` (the Modal address),
+   `MODAL_PROXY_TOKEN_ID` and `MODAL_PROXY_TOKEN_SECRET` (marked Sensitive), `NEXT_PUBLIC_SUPABASE_URL`,
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_ENVIRONMENT` = `staging`,
    `NEXT_PUBLIC_DEMO_MODE` = `true`, optionally `NEXT_PUBLIC_SENTRY_DSN` and
    `NEXT_PUBLIC_POSTHOG_TOKEN`. Account settings, Tokens: create a token for GitHub.
@@ -120,6 +138,8 @@ Already done for the current demo; these are the steps to rebuild it.
 | `STAGING_SUPABASE_SECRET_KEY` | the Supabase secret key, for backups                                |
 | `VERCEL_TOKEN`                | from step 4                                                         |
 | `BACKUP_PASSPHRASE`           | a long random passphrase; keep it in your password manager too      |
+| `MODAL_PROXY_TOKEN_ID`        | the proxy token from step 3, for the uptime and deploy checks       |
+| `MODAL_PROXY_TOKEN_SECRET`    | the same token's secret                                             |
 
 | Variable                             | Value                                      |
 | ------------------------------------ | ------------------------------------------ |
@@ -132,7 +152,7 @@ Deploys stay skipped until `STAGING_API_URL` is set. Then your GitHub profile, S
 Actions: **Send notifications for failed workflows only**, so uptime and backup failures email you.
 
 6. **Phone app.** The `preview` build profile in `apps/mobile/eas.json` already carries the demo's public
-   addresses (`EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_SUPABASE_URL`,
+   addresses (`EXPO_PUBLIC_API_URL`, which is the site's `/api`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_SUPABASE_URL`,
    `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) and `EXPO_PUBLIC_DEMO_MODE` = `true`. They are public by
    design; update them there if an address changes.
 
