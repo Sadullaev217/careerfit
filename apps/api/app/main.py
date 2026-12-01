@@ -32,7 +32,7 @@ class MaxBodySizeMiddleware:
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
         response = JSONResponse(
-            {"detail": {"code": "too_large", "message": "This file is larger than the 10 MB limit."}},
+            {"detail": {"code": "too_large", "message": "This file is larger than the 4 MB limit."}},
             status_code=413,
         )
         await response(scope, receive, send)

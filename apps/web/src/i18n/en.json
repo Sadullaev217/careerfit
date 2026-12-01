@@ -128,7 +128,7 @@
     "typePortfolio": "Portfolio link",
     "chooseResume": "Choose your resume, or drop it here",
     "chooseCoverLetter": "Choose your cover letter, or drop it here",
-    "fileHint": "PDF or DOCX, up to 10 MB",
+    "fileHint": "PDF or DOCX, up to 4 MB",
     "uploading": "Uploading… {percent}%",
     "uploaded": "Uploaded. Reading your file…",
     "uploadProgress": "Upload progress",
@@ -457,7 +457,7 @@
     "pageBody": "This is on our side. Please try again.",
     "api": {
       "empty_file": "This file is empty.",
-      "too_large": "This file is larger than the 10 MB limit.",
+      "too_large": "This file is larger than the 4 MB limit.",
       "unsupported_word_format": "Old Word files can't be read. Please save it as DOCX or PDF.",
       "unsupported_type": "Only PDF and DOCX files are supported.",
       "unsafe_file": "This file contains content we can't accept. Please save a clean copy and try again.",

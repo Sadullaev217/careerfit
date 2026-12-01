@@ -20,7 +20,8 @@ export type Language = 'en' | 'ru';
 export const PRICES = { proMonthly: 4.99, report: 2.99, currency: 'CAD' } as const;
 import type { TargetRoleInput, PortfolioLinkInput } from '../schemas/index.js';
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+// Matches the API: the demo site passes uploads through Vercel, which takes at most 4.5 MB a request.
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 export class ApiError extends Error {
   constructor(
