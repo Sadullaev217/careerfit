@@ -24,16 +24,20 @@ jobs:
         env:
           API_URL: ${{ vars[format('{0}_API_URL', matrix.environment)] }}
           WEB_URL: ${{ vars[format('{0}_WEB_URL', matrix.environment)] }}
+          # The API accepts only requests that carry the Modal proxy token (docs/deployment.md).
+          MODAL_KEY: ${{ secrets.MODAL_PROXY_TOKEN_ID }}
+          MODAL_SECRET: ${{ secrets.MODAL_PROXY_TOKEN_SECRET }}
         run: |
           if [ -z "$API_URL" ] || [ -z "$WEB_URL" ]; then
             echo "${{ matrix.environment }} isn't set up yet"; exit 0
           fi
           check() {
-            # Two tries, so one dropped request doesn't page anyone.
-            curl -sf --max-time 20 -o /dev/null -w "$1 %{http_code} in %{time_total}s\n" "$1" ||
-              { sleep 30; curl -sf --max-time 20 -o /dev/null -w "$1 %{http_code} in %{time_total}s\n" "$1"; }
+            # Two tries, so one dropped request doesn't page anyone. Extra arguments go to curl.
+            url="$1"; shift
+            curl -sf --max-time 20 "$@" -o /dev/null -w "$url %{http_code} in %{time_total}s\n" "$url" ||
+              { sleep 30; curl -sf --max-time 20 "$@" -o /dev/null -w "$url %{http_code} in %{time_total}s\n" "$url"; }
           }
-          check "$API_URL/health/ready"
+          check "$API_URL/health/ready" -H "Modal-Key: $MODAL_KEY" -H "Modal-Secret: $MODAL_SECRET"
           check "$WEB_URL/en"
 
       - uses: actions/checkout@v4

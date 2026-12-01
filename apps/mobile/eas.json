@@ -15,7 +15,7 @@
       "distribution": "internal",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://sadulloevshokhjakhon--careerfit-demo-api.us-east.modal.run",
+        "EXPO_PUBLIC_API_URL": "https://careerfit-demo.vercel.app/api",
         "EXPO_PUBLIC_WEB_URL": "https://careerfit-demo.vercel.app",
         "EXPO_PUBLIC_SUPABASE_URL": "https://lycbtrlbgouloozdcwuy.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ALaLEr0nCJZApiihoh9W2w_GZlLA3C-",
