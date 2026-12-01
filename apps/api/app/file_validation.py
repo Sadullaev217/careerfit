@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 import pypdfium2
 
-MAX_FILE_BYTES = 10 * 1024 * 1024
+# 4 MB, because the demo site passes uploads on through Vercel, which takes at most 4.5 MB a request.
+MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_PDF_PAGES = 50
 MAX_DOCX_ENTRIES = 1000
 MAX_DOCX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
@@ -44,7 +45,7 @@ def validate_file(data: bytes) -> FileKind:
     if not data:
         raise RejectedFile("empty_file", "This file is empty.")
     if len(data) > MAX_FILE_BYTES:
-        raise RejectedFile("too_large", "This file is larger than the 10 MB limit.", 413)
+        raise RejectedFile("too_large", "This file is larger than the 4 MB limit.", 413)
     if data.startswith(b"%PDF-"):
         _validate_pdf(data)
         return PDF
