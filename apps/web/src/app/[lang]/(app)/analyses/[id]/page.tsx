@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Check, Loader2 } from 'lucide-react';
-import type { Analysis } from '@careerfit/shared';
+import { ApiError, type Analysis } from '@careerfit/shared';
 import { ActionPlan } from '@/components/results/action-plan';
 import { AllSkills } from '@/components/results/all-skills';
 import { OtherRoles } from '@/components/results/other-roles';
@@ -19,6 +19,8 @@ import type { TextKey } from '@/i18n/translate';
 import { getApi } from '@/lib/api';
 
 const POLL_INTERVAL_MS = 2000;
+// Failed loads in a row before the page says it couldn't load the result: about 10 seconds.
+const LOAD_ATTEMPTS = 5;
 const STAGES: { key: NonNullable<Analysis['stage']>; label: TextKey }[] = [
   { key: 'matching', label: 'progress.matching' },
   { key: 'planning', label: 'progress.planning' },
@@ -91,6 +93,7 @@ function AnalysisView() {
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [tab, setTab] = useState('overview');
   const loadedOnce = useRef(false);
+  const failuresInARow = useRef(0);
 
   const working = !analysis || analysis.status === 'pending' || analysis.status === 'processing';
 
@@ -102,11 +105,16 @@ function AnalysisView() {
         .analyses.get(id)
         .then((row) => {
           loadedOnce.current = true;
+          failuresInARow.current = 0;
           if (active) setAnalysis(row);
         })
-        .catch(() => {
-          // A dropped request mid-way shouldn't end the wait, so it just tries again.
-          if (active && !loadedOnce.current) setFailedToLoad(true);
+        .catch((err: unknown) => {
+          // A dropped request, even the first one, shouldn't end the wait, so it tries again on the next
+          // tick. It gives up when the result doesn't exist, or when it never loaded and several tries failed.
+          failuresInARow.current += 1;
+          const gone = err instanceof ApiError && err.status === 404;
+          const givingUp = !loadedOnce.current && failuresInARow.current >= LOAD_ATTEMPTS;
+          if (active && (gone || givingUp)) setFailedToLoad(true);
         });
     void load();
     const timer = setInterval(() => void load(), POLL_INTERVAL_MS);
