@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_model: str = "baidu/ernie-5.5-flash-preview:free"
     openrouter_url: str = "https://openrouter.ai/api/v1"
+    # LLM_PROVIDER=groq uses Groq's free plan; the account needs Zero Data Retention on.
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_url: str = "https://api.groq.com/openai/v1"
     # Use the local model when the hosted one fails, for example after its daily free limit.
     ollama_fallback: bool = True
 
@@ -128,6 +132,10 @@ class Settings(BaseSettings):
             not self.openrouter_api_key or not self.openrouter_url.startswith("https://")
         ):
             problems.append("OPENROUTER_API_KEY must be set and OPENROUTER_URL https")
+        if self.llm_provider == "groq" and (
+            not self.groq_api_key or not self.groq_url.startswith("https://")
+        ):
+            problems.append("GROQ_API_KEY must be set and GROQ_URL https")
         if problems:
             raise ValueError(f"Unsafe settings for {self.environment}: " + "; ".join(problems))
         return self

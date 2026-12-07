@@ -51,17 +51,13 @@ day per budget. The demo uses a free model, so its budgets are 0, it doesn't run
    are spent, the API stays off until the next month.
 2. `/health/ready` says `database: unavailable`: check https://status.supabase.com and the project's
    page; a free project pauses after a week without traffic (Restore project).
-3. Analyses fail with an AI error, or Uptime says OpenRouter no longer offers the model: the free model
-   is at its daily limit (https://openrouter.ai/activity) or gone. To switch, list the free models that
-   support structured outputs, which the API needs:
-
-   ```bash
-   curl -s https://openrouter.ai/api/v1/models | jq -r '.data[] | select((.id | endswith(":free")) and (.supported_parameters | index("structured_outputs"))) | .id'
-   ```
-
-   Put one in `openrouter_model` in `apps/api/app/config.py` and in `apps/api/.env.example`, then push:
-   Deploy ships it, and Uptime checks the new default. Keep `OPENROUTER_MODEL` out of the Modal secret,
-   or Uptime checks a different model from the one that runs.
+3. Analyses fail with an AI error, or Uptime says Groq no longer offers the model: the free plan is at
+   its daily limit (https://console.groq.com, Usage) or the model is gone. To switch, pick a model that
+   supports strict structured outputs (https://console.groq.com/docs/structured-outputs), put it in
+   `groq_model` in `apps/api/app/config.py` and in `apps/api/.env.example`, then push: Deploy ships it,
+   and Uptime checks the new default. Keep `GROQ_MODEL` out of the Modal secrets, or Uptime checks a
+   different model from the one that runs. Check a new model's quality first with the resume eval
+   (docs/development.md, "AI").
 
 4. `virus_scanner` is `off` on the demo by design (docs/deployment.md). On a server with ClamAV,
    `unavailable` means the `clamav` container: it needs about 1.5 GB of memory and a few minutes to load

@@ -2,13 +2,17 @@
 
 import json
 import logging
+import time
 from functools import lru_cache
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import httpx
 
 from app import llm_costs
 from app.config import settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +27,11 @@ RETRY_TEMPERATURE = 0.2
 # Some OpenRouter models always reason before answering, and that reasoning counts against this limit.
 # A high effort can take most of a small limit and cut the answer off, so the limit is generous.
 OPENROUTER_MAX_OUTPUT_TOKENS = 32_768
+# gpt-oss reasons before answering. A resume's answer took under 2,000 tokens in the eval.
+GROQ_MAX_OUTPUT_TOKENS = 8_000
+# Groq's free plan allows 8,000 tokens a minute, about two resumes, so a 429 is common and short.
+GROQ_RATE_LIMIT_RETRIES = 3
+GROQ_MAX_WAIT_SECONDS = 60
 
 
 class LLMUnavailable(Exception):
@@ -143,6 +152,86 @@ class OpenRouterClient:
         return content
 
 
+def _strict(node: Any) -> Any:
+    """A copy of a JSON schema in which every object closes its properties and requires them all, as
+    Groq's strict mode demands. Optional fields from Pydantic already allow null, so the model can still
+    leave them empty."""
+    if isinstance(node, list):
+        return [_strict(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    copy = {key: _strict(value) for key, value in node.items()}
+    if copy.get("type") == "object" or "properties" in copy:
+        copy["additionalProperties"] = False
+        copy["required"] = list(copy.get("properties", {}))
+    return copy
+
+
+class GroqClient:
+    """A hosted model on Groq's free plan. Resume text leaves the machine, so the Groq account must
+    have Zero Data Retention on (docs/ai-providers.md). The free plan allows few tokens a minute, so a
+    rate limit is waited out a few times before the job gives up."""
+
+    def __init__(self, base_url: str, api_key: str, model: str, timeout_seconds: float) -> None:
+        self._model = model
+        self._sleep: Callable[[float], None] = time.sleep
+        # trust_env is off so resume text can't be routed through a system proxy.
+        self._http = httpx.Client(
+            base_url=base_url,
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=timeout_seconds,
+            trust_env=False,
+        )
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    def complete_json(
+        self, system: str, user: str, schema: dict[str, Any], attempt: int = 0
+    ) -> str:
+        request = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0 if attempt == 0 else RETRY_TEMPERATURE,
+            "max_tokens": GROQ_MAX_OUTPUT_TOKENS,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "answer", "strict": True, "schema": _strict(schema)},
+            },
+        }
+        try:
+            for retry in range(GROQ_RATE_LIMIT_RETRIES + 1):
+                response = self._http.post("/chat/completions", json=request)
+                if response.status_code != 429 or retry == GROQ_RATE_LIMIT_RETRIES:
+                    break
+                self._sleep(_wait_seconds(response))
+            response.raise_for_status()
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise LLMUnavailable(_failure(exc)) from exc
+        if "error" in body or not body.get("choices"):
+            raise LLMUnavailable("groq_no_choices")
+        usage = body.get("usage") or {}
+        # The free plan costs nothing; tokens are still counted for the daily limits.
+        llm_costs.record(
+            self._model, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
+        )
+        content: str = body["choices"][0]["message"].get("content") or ""
+        return content
+
+
+def _wait_seconds(response: httpx.Response) -> float:
+    try:
+        seconds = float(response.headers.get("retry-after", GROQ_MAX_WAIT_SECONDS))
+    except ValueError:
+        seconds = GROQ_MAX_WAIT_SECONDS
+    return min(max(seconds, 1), GROQ_MAX_WAIT_SECONDS)
+
+
 def _failure(exc: Exception) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
         return f"HTTP {exc.response.status_code}"
@@ -214,9 +303,7 @@ def _smallest_answer(schema: dict[str, Any]) -> Any:
     if kind == "object":
         properties = schema.get("properties", {})
         return {key: _smallest_answer(properties[key]) for key in schema.get("required", [])}
-    return {"array": [], "string": "", "integer": 0, "number": 0, "boolean": False}.get(
-        str(kind)
-    )
+    return {"array": [], "string": "", "integer": 0, "number": 0, "boolean": False}.get(str(kind))
 
 
 class DemoClient:
@@ -249,10 +336,23 @@ def _openrouter() -> OpenRouterClient:
     )
 
 
+@lru_cache(maxsize=1)
+def _groq() -> GroqClient:
+    return GroqClient(
+        settings.groq_url, settings.groq_api_key, settings.groq_model, settings.llm_timeout_seconds
+    )
+
+
 def get_llm() -> LLMClient:
     """The model for one job. Not cached itself, because a fallback client remembers what it used."""
     if settings.llm_provider == "ollama":
         return _ollama()
+    if settings.llm_provider == "groq":
+        if not settings.groq_api_key:
+            raise ValueError("LLM_PROVIDER is groq but GROQ_API_KEY is empty")
+        if settings.ollama_fallback:
+            return FallbackClient(_groq(), _ollama())
+        return _groq()
     if settings.llm_provider == "openrouter":
         if not settings.openrouter_api_key:
             raise ValueError("LLM_PROVIDER is openrouter but OPENROUTER_API_KEY is empty")

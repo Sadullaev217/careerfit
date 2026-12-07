@@ -7,7 +7,7 @@ is on a free plan; no payment card is attached to any of them.
 | ------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Web app                  | Vercel Hobby, project `careerfit-demo`                            | GitHub Actions builds and deploys it; Vercel's own Git deploys are off (`apps/web/vercel.json`) |
 | API and its AI jobs      | Modal Starter ($30 of free credits a month), app `careerfit-demo` | GitHub Actions runs `modal deploy deploy/modal_app.py`                                          |
-| AI model                 | OpenRouter, a free model (`OPENROUTER_MODEL`)                     | Nothing to deploy                                                                               |
+| AI model                 | Groq free plan, `openai/gpt-oss-120b` (`GROQ_MODEL`)              | Nothing to deploy                                                                               |
 | Database, sign-in, files | Supabase free, the existing project (`lycbtrlbgouloozdcwuy`)      | Migrations run in GitHub Actions before each deploy                                             |
 | Errors, analytics        | Sentry and PostHog free plans (optional)                          | Reports carry no personal data                                                                  |
 
@@ -65,7 +65,7 @@ Its settings are the Modal secret **careerfit-demo** (modal.com, Secrets):
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`                  | the project's address and secret key                     |
 | `WEB_URL`                                              | `https://careerfit-demo.vercel.app`                      |
 | `ALLOWED_ORIGINS`                                      | `["https://careerfit-demo.vercel.app"]`                  |
-| `LLM_PROVIDER`, `OPENROUTER_API_KEY`                   | `openrouter` and the key                                 |
+| `LLM_PROVIDER`, `GROQ_API_KEY`                         | in the separate secret **careerfit-demo-ai** (below)     |
 | `OLLAMA_FALLBACK`                                      | `false` (there is no local model)                        |
 | `CELERY_TASK_ALWAYS_EAGER`, `SINGLE_INSTANCE`          | `true`, `true`                                           |
 | `RATE_LIMIT_STORAGE`, `MALWARE_SCANNER`                | `memory://`, `off`                                       |
@@ -77,6 +77,10 @@ Its settings are the Modal secret **careerfit-demo** (modal.com, Secrets):
 To change one: `modal secret create careerfit-demo --force KEY=value ...` with **all** keys, or edit it
 in the dashboard, then redeploy.
 
+The AI settings are a second secret, **careerfit-demo-ai**, listed after the first so its values win:
+`LLM_PROVIDER` = `groq` and `GROQ_API_KEY`. To change it:
+`modal secret create careerfit-demo-ai --force LLM_PROVIDER=groq GROQ_API_KEY=...`, then redeploy.
+
 ## Demo mode
 
 The API's `DEMO_MODE` turns on the public demo's settings (`app/demo.py`), and the web and phone apps show
@@ -86,8 +90,8 @@ it when `NEXT_PUBLIC_DEMO_MODE` and `EXPO_PUBLIC_DEMO_MODE` are `true`:
 - Documents and onboarding offer a made-up **sample resume**, so visitors needn't upload their own.
 - At most `DEMO_DAILY_AI_JOBS` (15) resumes read plus analyses a day, for everyone together, and
   `DEMO_USER_DAILY_AI_JOBS` (4) for one account; then "come back tomorrow". Deleting a document doesn't
-  give its turn back, because finished AI jobs are also counted in `llm_usage`. OpenRouter's free models
-  allow about 50 requests a day per account.
+  give its turn back, because finished AI jobs are also counted in `llm_usage`. Groq's free plan allows
+  about 1,000 requests and 8,000 tokens a minute per model; a resume takes about 4,000 tokens.
 - Accounts and everything in them are deleted `DEMO_ACCOUNT_DAYS` (30) days after sign-up, by the
   nightly job. The banner and the privacy policy say so.
 
@@ -96,7 +100,7 @@ it when `NEXT_PUBLIC_DEMO_MODE` and `EXPO_PUBLIC_DEMO_MODE` are `true`:
 - **Modal**: $30 of credits a month. One awake container costs about $0.05 an hour, so the demo can be
   awake about 20 days a month in all; usage shows at modal.com, Usage. Without a card, running out stops
   the API until the next month instead of charging.
-- **OpenRouter**: free models have a daily request limit and can be slow or removed. Uptime checks every
+- **Groq**: the free plan has per-minute and daily limits, and models can be retired. Uptime checks every
   hour that the model is still offered; how to switch is in docs/runbook.md, "The site is down".
 - **Vercel Hobby**: non-commercial use only, which a portfolio demo is.
 - **Supabase free** pauses a project after a week without requests; the hourly uptime check keeps it
@@ -117,7 +121,8 @@ Already done for the current demo; these are the steps to rebuild it.
    password length** 8, as the apps require. Authentication, URL Configuration: Site URL
    `https://careerfit-demo.vercel.app`; Redirect URLs `https://careerfit-demo.vercel.app/auth/callback`,
    `careerfit://auth/callback`.
-2. **OpenRouter.** https://openrouter.ai/settings/keys: create a key.
+2. **Groq.** https://console.groq.com: Settings, Data Controls, turn on Global ZDR; then
+   https://console.groq.com/keys: create a key.
 3. **Modal.** Sign up at https://modal.com, then on your computer `uv tool install modal` and
    `modal token new`. Create the secret above, then `modal deploy deploy/modal_app.py`, which prints the
    API's address. Create the proxy token with `modal workspace proxy-tokens create --name

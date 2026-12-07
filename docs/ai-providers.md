@@ -7,10 +7,28 @@ goes through `apps/api/app/llm.py`, and one setting picks the model.
 | ------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------- |
 | `ollama` (default) | This machine, through Ollama (`LLM_MODEL`, default `qwen3.5:4b`)                          | Nowhere else                        |
 | `openrouter`       | OpenRouter's providers (`OPENROUTER_MODEL`, default `baidu/ernie-5.5-flash-preview:free`) | OpenRouter and the model's provider |
+| `groq`             | Groq's free plan (`GROQ_MODEL`, default `openai/gpt-oss-120b`); the public demo uses this | Groq                                |
 
-With `openrouter`, Ollama answers whenever OpenRouter fails, for example after the free daily limit
-(`OLLAMA_FALLBACK=true`, the default). A job that used Ollama is recorded as Ollama's, so its saved skill
-judgements aren't reused for the hosted model.
+With `openrouter` or `groq`, Ollama answers whenever the hosted model fails, for example after the free
+daily limit (`OLLAMA_FALLBACK=true`, the default). A job that used Ollama is recorded as Ollama's, so its
+saved skill judgements aren't reused for the hosted model.
+
+## Setting up Groq
+
+OpenRouter stopped offering a free model that supports structured outputs without training on prompts in
+December 2026, so the demo moved to Groq.
+
+1. Create an account at https://console.groq.com.
+2. In Settings, Data Controls, turn on **Global ZDR** (or at least **Inference APIs ZDR**), so Groq keeps
+   no inputs or outputs. Without it Groq may keep them for up to 30 days for reliability checks.
+3. Create a key at https://console.groq.com/keys and put it in `apps/api/.env` as `GROQ_API_KEY`. Never
+   commit it.
+4. Set `LLM_PROVIDER=groq` and restart the API.
+
+The free plan allows about 30 requests and 8,000 tokens a minute and 1,000 requests a day per model.
+Reading one resume takes about 4,000 tokens, so the client waits out a rate limit (up to 60 seconds,
+three times) before the job fails. Strict mode needs every object in a schema to close its properties
+and require them all; the client rewrites each schema that way, and optional fields stay nullable.
 
 ## Setting up OpenRouter
 
