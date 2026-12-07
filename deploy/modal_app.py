@@ -21,7 +21,9 @@ API_DIR = Path(__file__).resolve().parents[1] / "apps" / "api"
 SCALEDOWN_SECONDS = 300
 
 image = modal.Image.from_dockerfile(API_DIR / "Dockerfile", context_dir=API_DIR)
-secrets = [modal.Secret.from_name("careerfit-demo")]
+# The AI settings live in their own secret, so the model can change without rewriting the main one.
+# On a clash the later secret wins, so careerfit-demo-ai sets LLM_PROVIDER over the main secret's.
+secrets = [modal.Secret.from_name("careerfit-demo"), modal.Secret.from_name("careerfit-demo-ai")]
 app = modal.App("careerfit-demo")
 
 

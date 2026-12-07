@@ -12,6 +12,7 @@ from app import llm as llm_module
 from app.config import settings
 from app.llm import (
     FallbackClient,
+    GroqClient,
     LLMUnavailable,
     OllamaClient,
     OpenRouterClient,
@@ -226,3 +227,110 @@ def test_the_demo_model_gives_the_smallest_valid_answer_to_other_questions() -> 
         "level": "yes",
         "note": None,
     }
+
+
+def groq(handler: Any, waits: list[float] | None = None) -> GroqClient:
+    client = GroqClient("http://groq.test/openai/v1", "test-key", "openai/gpt-oss-120b", 5)
+    client._http = httpx.Client(
+        base_url="http://groq.test/openai/v1",
+        headers={"Authorization": "Bearer test-key"},
+        transport=httpx.MockTransport(handler),
+    )
+    client._sleep = (waits if waits is not None else []).append
+    return client
+
+
+NESTED = {
+    "type": "object",
+    "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}},
+        "note": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None},
+    },
+    "required": ["items"],
+    "$defs": {"Item": {"type": "object", "properties": {"name": {"type": "string"}}}},
+}
+
+
+def test_groq_request_asks_for_strict_json_without_openrouter_fields() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return answer('{"ok": true}')
+
+    assert groq(handler).complete_json("system text", "user text", SCHEMA) == '{"ok": true}'
+    body = json.loads(seen[0].content)
+    assert seen[0].url.path == "/openai/v1/chat/completions"
+    assert body["model"] == "openai/gpt-oss-120b"
+    assert body["temperature"] == 0
+    assert body["response_format"]["type"] == "json_schema"
+    assert body["response_format"]["json_schema"]["strict"] is True
+    assert "provider" not in body and "reasoning" not in body
+
+
+def test_groq_makes_every_object_in_the_schema_strict() -> None:
+    # Groq refuses a strict schema unless every object closes its properties and requires them all.
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return answer("{}")
+
+    groq(handler).complete_json("s", "u", NESTED)
+    sent = seen[0]["response_format"]["json_schema"]["schema"]
+    assert sent["additionalProperties"] is False
+    assert sent["required"] == ["items", "note"]
+    item = sent["$defs"]["Item"]
+    assert (item["additionalProperties"], item["required"]) == (False, ["name"])
+    # The schema the caller passed is left as it was.
+    assert "additionalProperties" not in NESTED
+
+
+def test_groq_waits_out_a_rate_limit_and_tries_again() -> None:
+    replies = iter(
+        [
+            httpx.Response(429, headers={"retry-after": "7"}, json={"error": {"message": "TPM"}}),
+            answer("{}"),
+        ]
+    )
+    waits: list[float] = []
+    assert groq(lambda _request: next(replies), waits).complete_json("s", "u", SCHEMA) == "{}"
+    assert waits == [7]
+
+
+def test_groq_gives_up_after_repeated_rate_limits() -> None:
+    waits: list[float] = []
+    busy = httpx.Response(429, headers={"retry-after": "600"}, json={"error": {"message": "RPD"}})
+    with pytest.raises(LLMUnavailable, match="HTTP 429"):
+        groq(lambda _request: busy, waits).complete_json("s", "u", SCHEMA)
+    # A long wait is capped, so a daily limit doesn't hold a job for hours.
+    assert waits == [llm_module.GROQ_MAX_WAIT_SECONDS] * llm_module.GROQ_RATE_LIMIT_RETRIES
+
+
+@pytest.mark.parametrize(
+    ("response", "reason"),
+    [
+        (httpx.Response(400, json={"error": {"message": "bad schema"}}), "HTTP 400"),
+        (httpx.Response(200, json={"choices": []}), "groq_no_choices"),
+        (httpx.Response(200, text="not json"), "JSONDecodeError"),
+    ],
+)
+def test_groq_failures_become_unavailable(response: httpx.Response, reason: str) -> None:
+    with pytest.raises(LLMUnavailable, match=reason):
+        groq(lambda _request: response).complete_json("s", "u", SCHEMA)
+
+
+def test_groq_needs_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    with pytest.raises(ValueError, match="GROQ_API_KEY"):
+        get_llm()
+
+
+def test_groq_is_chosen_with_or_without_the_local_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    llm_module._groq.cache_clear()
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    monkeypatch.setattr(settings, "groq_api_key", "test-key")
+    assert isinstance(get_llm(), FallbackClient)
+    monkeypatch.setattr(settings, "ollama_fallback", False)
+    assert isinstance(get_llm(), GroqClient)
+    llm_module._groq.cache_clear()
