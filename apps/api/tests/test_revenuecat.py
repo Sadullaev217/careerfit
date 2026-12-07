@@ -12,7 +12,8 @@ from app.routers import billing as billing_router
 from tests.helpers import OTHER_USER_ID, USER_ID, FakeStore, auth_headers
 
 NOW = datetime(2026, 11, 7, 12, tzinfo=UTC)
-FUTURE = "2026-12-07T12:00:00Z"
+# Far ahead, because the sync endpoint test compares it with the real clock.
+FUTURE = "2099-12-07T12:00:00Z"
 PAST = "2026-11-01T12:00:00Z"
 
 

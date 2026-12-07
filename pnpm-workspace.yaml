@@ -31,3 +31,7 @@ minimumReleaseAgeExclude:
 # Patched versions for advisories in transitive dependencies (pnpm audit), until their parents update.
 overrides:
   node-forge: ^1.4.3
+  cross-spawn: ^7.1.1
+  dompurify: ^3.5.0
+  ws@>=7.0.0 <7.5.14: ^7.5.14
+  ws@>=8.0.0 <8.23.0: ^8.23.0
