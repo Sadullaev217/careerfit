@@ -69,7 +69,7 @@ Its settings are the Modal secret **careerfit-demo** (modal.com, Secrets):
 | `OLLAMA_FALLBACK`                                      | `false` (there is no local model)                        |
 | `CELERY_TASK_ALWAYS_EAGER`, `SINGLE_INSTANCE`          | `true`, `true`                                           |
 | `RATE_LIMIT_STORAGE`, `MALWARE_SCANNER`                | `memory://`, `off`                                       |
-| `DEMO_MODE`, `DEMO_DAILY_AI_JOBS`, `DEMO_ACCOUNT_DAYS` | `true`, `15`, `30`                                       |
+| `DEMO_MODE`, `DEMO_DAILY_AI_JOBS`, `DEMO_ACCOUNT_DAYS` | `true`, `8`, `30`                                        |
 | `DEMO_USER_DAILY_AI_JOBS`                              | `4`: one account's share of the day                      |
 | `LLM_DAILY_BUDGET_USD`, `LLM_USER_DAILY_BUDGET_USD`    | `0`, `0` (the model is free; the budget check isn't run) |
 | `SENTRY_DSN`, `POSTHOG_PROJECT_TOKEN`                  | optional                                                 |
@@ -78,8 +78,10 @@ To change one: `modal secret create careerfit-demo --force KEY=value ...` with *
 in the dashboard, then redeploy.
 
 The AI settings are a second secret, **careerfit-demo-ai**, listed after the first so its values win:
-`LLM_PROVIDER` = `groq` and `GROQ_API_KEY`. To change it:
-`modal secret create careerfit-demo-ai --force LLM_PROVIDER=groq GROQ_API_KEY=...`, then redeploy.
+`LLM_PROVIDER` = `groq`, `GROQ_API_KEY`, and `DEMO_DAILY_AI_JOBS` = `8`, which overrides the main secret's 15. A resume takes about 5,000 Groq tokens and an analysis about 31,000, and the free plan allows about
+200,000 a day, so 8 jobs (about 4 resumes and 4 analyses) fit. To change it:
+`modal secret create careerfit-demo-ai --force LLM_PROVIDER=groq GROQ_API_KEY=... DEMO_DAILY_AI_JOBS=8`,
+then redeploy.
 
 ## Demo mode
 
@@ -88,7 +90,7 @@ it when `NEXT_PUBLIC_DEMO_MODE` and `EXPO_PUBLIC_DEMO_MODE` are `true`:
 
 - Every account gets Pro and every detailed report; payments are off and the apps hide them.
 - Documents and onboarding offer a made-up **sample resume**, so visitors needn't upload their own.
-- At most `DEMO_DAILY_AI_JOBS` (15) resumes read plus analyses a day, for everyone together, and
+- At most `DEMO_DAILY_AI_JOBS` (8) resumes read plus analyses a day, for everyone together, and
   `DEMO_USER_DAILY_AI_JOBS` (4) for one account; then "come back tomorrow". Deleting a document doesn't
   give its turn back, because finished AI jobs are also counted in `llm_usage`. Groq's free plan allows
   about 1,000 requests and 8,000 tokens a minute per model; a resume takes about 4,000 tokens.
