@@ -40,7 +40,7 @@ jobs:
           check "$API_URL/health/ready" -H "Modal-Key: $MODAL_KEY" -H "Modal-Secret: $MODAL_SECRET"
           check "$WEB_URL/en"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: apps/api/app/config.py
           sparse-checkout-cone-mode: false
