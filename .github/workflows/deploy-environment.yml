@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha }}
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       # Builds the image from apps/api/Dockerfile on Modal and replaces the running app. Settings live in
       # the Modal secret careerfit-demo (docs/deployment.md).
       - name: Deploy

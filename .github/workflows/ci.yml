@@ -54,7 +54,7 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-rus
       - run: uv run --python 3.12 --extra dev ruff check .
       - run: uv run --python 3.12 --extra dev mypy app
@@ -75,7 +75,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           # The API started with `uv run` is still running when the job ends, and pruning its cache then fails.
           prune-cache: false
@@ -180,7 +180,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: supabase/setup-cli@v3
         with:
           version: 3.1.0

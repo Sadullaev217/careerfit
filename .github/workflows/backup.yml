@@ -27,7 +27,7 @@ jobs:
           fi
       - uses: actions/checkout@v7
         if: steps.ready.outputs.ok
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         if: steps.ready.outputs.ok
       - uses: supabase/setup-cli@v3
         if: steps.ready.outputs.ok
