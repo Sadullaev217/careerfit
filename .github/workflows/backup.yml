@@ -25,17 +25,17 @@ jobs:
           else
             echo "Staging backup secrets aren't set yet (docs/deployment.md)"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.ready.outputs.ok
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
         if: steps.ready.outputs.ok
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         if: steps.ready.outputs.ok
         with:
           version: 3.1.0
       - run: bash scripts/backup.sh "$RUNNER_TEMP/backup"
         if: steps.ready.outputs.ok
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.ready.outputs.ok
         with:
           name: staging-backup-${{ github.run_id }}
