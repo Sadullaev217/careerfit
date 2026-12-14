@@ -40,6 +40,21 @@ jobs:
           check "$API_URL/health/ready" -H "Modal-Key: $MODAL_KEY" -H "Modal-Secret: $MODAL_SECRET"
           check "$WEB_URL/en"
 
+      # The weekly Job Bank refresh runs on Modal, where a failure alerts nobody. Old data still works, so
+      # the API stays ready and only says so.
+      - name: Job data is up to date
+        env:
+          API_URL: ${{ vars[format('{0}_API_URL', matrix.environment)] }}
+          MODAL_KEY: ${{ secrets.MODAL_PROXY_TOKEN_ID }}
+          MODAL_SECRET: ${{ secrets.MODAL_PROXY_TOKEN_SECRET }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "${{ matrix.environment }} isn't set up yet"; exit 0; fi
+          ready() { curl -sf --max-time 20 -H "Modal-Key: $MODAL_KEY" -H "Modal-Secret: $MODAL_SECRET" "$API_URL/health/ready"; }
+          body=$(ready || { sleep 30; ready; })
+          state=$(jq -r '.checks.job_data' <<<"$body")
+          echo "job data: $state"
+          if [ "$state" != "ok" ]; then echo "The weekly job data refresh isn't working (docs/runbook.md)"; exit 1; fi
+
       - uses: actions/checkout@v7
         with:
           sparse-checkout: apps/api/app/config.py
