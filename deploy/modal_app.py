@@ -69,7 +69,13 @@ def nightly_cleanup() -> None:
 
 
 @app.function(
-    image=image, secrets=secrets, schedule=modal.Cron("0 6 * * 1"), timeout=3600, memory=2048
+    image=image,
+    secrets=secrets,
+    schedule=modal.Cron("0 6 * * 1"),
+    timeout=3600,
+    memory=2048,
+    # Celery's own retry needs a worker, which the demo doesn't have, so Modal runs a failed job again.
+    retries=modal.Retries(max_retries=2, initial_delay=60.0),
 )
 def weekly_market_refresh() -> None:
     """Job Bank publishes monthly on no fixed day, so this checks weekly. Re-running changes nothing."""

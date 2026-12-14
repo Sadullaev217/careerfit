@@ -105,6 +105,20 @@ the database, but nothing checks it any more. To turn them back on: GitHub, Acti
 **Enable workflow**, and the same for **Dependency audit**; or `gh workflow enable Uptime` and
 `gh workflow enable "Dependency audit"`.
 
+## Job data is out of date
+
+Uptime fails on "Job data is up to date" when the newest job ad is over 50 days old. The refresh runs on
+Modal on Mondays at 06:00 UTC and tries three times. See why it failed, then run it again:
+
+```bash
+modal app logs careerfit-demo --since 7d --search "failed"
+modal run deploy/modal_app.py::weekly_market_refresh
+```
+
+`writing ... rows to ... failed: 57014` means the database stopped a write that took too long: make the
+batch smaller in `apps/api/app/market_data.py`. Old ads are deleted only after the new ones are stored,
+so a failed refresh loses nothing.
+
 ## Someone asks for their data or its deletion
 
 They can do both themselves in Settings (download a zip; delete the account). If they can't sign in,

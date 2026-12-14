@@ -1,12 +1,15 @@
 """Server-side Supabase access. The secret key bypasses RLS, so callers must scope by user id."""
 
-from datetime import UTC, date, datetime
+import logging
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from typing import Any
 
 import httpx
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 DOCUMENT_COLUMNS = (
     "id,user_id,type,file_name,file_path,url,status,error_code,"
@@ -167,12 +170,23 @@ def get_extracted_profile(document_id: str, user_id: str) -> dict[str, Any] | No
 
 
 def _upsert(table: str, conflict_columns: str, rows: list[dict[str, Any]]) -> None:
-    _client().post(
+    response = _client().post(
         f"/rest/v1/{table}",
         params={"on_conflict": conflict_columns},
         headers={"Prefer": "resolution=merge-duplicates"},
         json=rows,
-    ).raise_for_status()
+    )
+    if response.is_error:
+        # The code only, such as 57014 for a timeout: the message can quote the row.
+        logger.error("writing %s rows to %s failed: %s", len(rows), table, _error_code(response))
+    response.raise_for_status()
+
+
+def _error_code(response: httpx.Response) -> str:
+    try:
+        return str(response.json()["code"])
+    except (ValueError, KeyError, TypeError):
+        return f"HTTP {response.status_code}"
 
 
 def upsert_postings(rows: list[dict[str, Any]]) -> None:
@@ -180,9 +194,34 @@ def upsert_postings(rows: list[dict[str, Any]]) -> None:
 
 
 def delete_postings_before(cutoff: date) -> None:
-    _client().delete(
-        "/rest/v1/job_postings", params={"posted_at": f"lt.{cutoff.isoformat()}"}
-    ).raise_for_status()
+    """One day of ads at a time: a month of them in one delete ran into the database's time limit."""
+    while (oldest := _posting_date("asc")) and oldest < cutoff:
+        response = _client().delete(
+            "/rest/v1/job_postings",
+            params={"posted_at": f"lt.{(oldest + timedelta(days=1)).isoformat()}"},
+        )
+        if response.is_error:
+            logger.error("deleting old job_postings failed: %s", _error_code(response))
+        response.raise_for_status()
+
+
+def newest_posting_date() -> date | None:
+    return _posting_date("desc")
+
+
+def _posting_date(order: str) -> date | None:
+    rows = _rows(
+        _client().get(
+            "/rest/v1/job_postings",
+            params={
+                "select": "posted_at",
+                "posted_at": "not.is.null",
+                "order": f"posted_at.{order}",
+                "limit": "1",
+            },
+        )
+    )
+    return datetime.fromisoformat(rows[0]["posted_at"]).date() if rows else None
 
 
 def upsert_occupations(rows: list[dict[str, Any]]) -> None:

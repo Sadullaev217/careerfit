@@ -10,6 +10,9 @@ from app.job_sources import JobProvider, Posting
 
 MAX_POSTING_AGE_DAYS = 60
 UPSERT_BATCH = 1000
+# Each title also updates a vector index. 1,000 at once took 11 to 15 seconds and hit the database's
+# statement time limit; 200 took 1 to 2 seconds.
+TITLE_BATCH = 100
 TITLES_PER_OCCUPATION = 15
 OCCUPATION_MAP_PATH = Path(__file__).resolve().parents[1] / "data" / "noc_esco_map.json"
 
@@ -30,7 +33,9 @@ class RefreshSummary:
     occupations: int
 
 
-def select_postings(postings: Iterable[Posting], today: date) -> tuple[list[Posting], int, int, int]:
+def select_postings(
+    postings: Iterable[Posting], today: date
+) -> tuple[list[Posting], int, int, int]:
     """One copy per ad per region: the region's figures stay right, and national stats dedupe further."""
     cutoff = today - timedelta(days=MAX_POSTING_AGE_DAYS)
     kept: dict[tuple[str, str], Posting] = {}
@@ -112,9 +117,13 @@ def title_rows(
     return [{**row, "embedding": vector} for row, vector in zip(rows, vectors, strict=True)]
 
 
-def _in_batches(rows: list[dict[str, Any]], store_batch: Callable[[list[dict[str, Any]]], None]) -> None:
-    for start in range(0, len(rows), UPSERT_BATCH):
-        store_batch(rows[start : start + UPSERT_BATCH])
+def _in_batches(
+    rows: list[dict[str, Any]],
+    store_batch: Callable[[list[dict[str, Any]]], None],
+    size: int = UPSERT_BATCH,
+) -> None:
+    for start in range(0, len(rows), size):
+        store_batch(rows[start : start + size])
 
 
 def refresh_market_data(
@@ -128,7 +137,7 @@ def refresh_market_data(
     occupations = occupation_rows(postings, load_occupation_map())
     # Occupations go first because titles reference them.
     _in_batches(occupations, store.upsert_occupations)
-    _in_batches(title_rows(postings, embed), store.upsert_occupation_titles)
+    _in_batches(title_rows(postings, embed), store.upsert_occupation_titles, TITLE_BATCH)
     _in_batches([posting_row(posting) for posting in postings], store.upsert_postings)
     store.delete_postings_before(today - timedelta(days=MAX_POSTING_AGE_DAYS))
     return RefreshSummary(fetched, too_old, duplicates, len(postings), len(occupations))

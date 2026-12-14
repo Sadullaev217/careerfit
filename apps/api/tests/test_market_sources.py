@@ -3,7 +3,8 @@ from datetime import date
 import httpx
 import pytest
 
-from app import tasks
+from app import market_data, tasks
+from app import store as store_module
 from app.celery_app import celery_app
 from app.job_sources import (
     MAX_PLAUSIBLE_ANNUAL,
@@ -252,6 +253,53 @@ def test_market_refresh_is_scheduled() -> None:
     entry = celery_app.conf.beat_schedule["refresh-market-data"]
     assert entry["task"] == "refresh_market_data"
     assert entry["task"] in celery_app.tasks
+
+
+def test_titles_are_stored_in_small_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each title also updates a vector index, and 1,000 at once ran into the database's time limit.
+    sizes: list[int] = []
+    store = FakeMarketStore()
+    store.upsert_occupation_titles = lambda rows: sizes.append(len(rows))
+    monkeypatch.setattr(
+        market_data, "title_rows", lambda *_: [{"title": str(n)} for n in range(250)]
+    )
+    refresh_market_data(FakeProvider(), store, fake_embed, today=TODAY)
+    assert sizes == [100, 100, 50]
+
+
+def test_a_failed_write_logs_the_database_code_but_no_rows(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    body = {"code": "57014", "message": "canceling statement due to statement timeout"}
+    client = httpx.Client(
+        base_url="http://db.test",
+        transport=httpx.MockTransport(lambda _r: httpx.Response(500, json=body)),
+    )
+    monkeypatch.setattr(store_module, "_client", lambda: client)
+    with pytest.raises(httpx.HTTPStatusError):
+        store_module.upsert_occupation_titles([{"title": "secret title"}])
+    assert "occupation_titles" in caplog.text and "57014" in caplog.text
+    assert "secret title" not in caplog.text
+
+
+def test_old_postings_are_deleted_a_day_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A month of ads in one delete ran into the database's time limit.
+    days = [date(2026, 10, 1), date(2026, 10, 3), date(2026, 10, 14), date(2026, 10, 15)]
+    cutoffs: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json=[{"posted_at": f"{days[0]}T00:00:00+00:00"}] if days else [])
+        before = request.url.params["posted_at"].removeprefix("lt.")
+        cutoffs.append(before)
+        days[:] = [day for day in days if day >= date.fromisoformat(before)]
+        return httpx.Response(204)
+
+    client = httpx.Client(base_url="http://db.test", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(store_module, "_client", lambda: client)
+    store_module.delete_postings_before(date(2026, 10, 15))
+    assert cutoffs == ["2026-10-02", "2026-10-04", "2026-10-15"]
+    assert days == [date(2026, 10, 15)]
 
 
 def test_scheduled_task_runs_the_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
