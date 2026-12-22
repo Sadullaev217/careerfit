@@ -303,6 +303,70 @@ def test_work_and_schools_below_a_title_are_kept(resume: str) -> None:
     assert result.personal_lines_removed == 0
 
 
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("Resume - Maria Santos", "Maria Santos"),
+        ("RESUME MARIA SANTOS", "Maria Santos"),
+        ("CV: Maria Santos, RN", "Maria Santos"),
+        ("Curriculum Vitae of Maria Santos", "Maria Santos"),
+        ("Curriculum Vitae (CV) | Maria Santos", "Maria Santos"),
+        ("Maria Santos Resume", "Maria Santos"),
+        ("Maria Santos - Resume", "Maria Santos"),
+        ("Maria Santos (C.V.)", "Maria Santos"),
+        ("Maria Santos's Résumé", "Maria Santos"),
+        ("Резюме: Иванова Анна Сергеевна", "Иванова Анна Сергеевна"),
+        ("Резюме Иванова Анна", "Иванова Анна"),
+        ("Иванова Анна - резюме", "Иванова Анна"),
+        ("Личные данные: Иванова Анна", "Иванова Анна"),
+        ("Maria Cook", "Maria Cook"),
+        ("MARIA COOK, RN", "Maria Cook"),
+        ("Jordan Lee Driver", "Jordan Lee Driver"),
+        ("Darnell Nurse | Toronto", "Darnell Nurse"),
+        ("Resume - Maria Cook", "Maria Cook"),
+    ],
+)
+def test_the_name_is_removed_beside_a_title_or_when_it_is_also_a_job(line: str, name: str) -> None:
+    result = sanitize_resume(f"{line}\n{BODY}\nSigned, {name}")
+    assert name.lower() not in result.text.lower()
+    assert BODY in result.text
+    assert result.personal_lines_removed == 1
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Resume - Registered Nurse",
+        "Resume: Software Engineer",
+        "CV: Accountant at Acme",
+        "Resume writer for ten years",
+        "Personal Information Officer",
+        "Резюме: Главный Бухгалтер",
+        "Резюме на должность менеджера",
+        "Head Cook",
+        "Cook Helper",
+        "Nurse Practitioner",
+        "ICU Nurse",
+        "School Bus Driver",
+        "TRUCK DRIVER",
+    ],
+)
+def test_jobs_beside_a_title_or_with_a_surname_in_them_are_kept(line: str) -> None:
+    assert sanitize_resume(f"{line}\n{BODY}").text == f"{line}\n{BODY}"
+
+
+def test_real_job_titles_with_a_surname_in_them_are_kept() -> None:
+    path = Path(__file__).parents[1] / "data" / "noc_esco_map.json"
+    titles = [
+        title.title()
+        for job in json.loads(path.read_text(encoding="utf-8"))
+        for title in (*job["titles"], job["esco_title"] or "")
+        if {"cook", "driver", "nurse"} & set(title.lower().split())
+    ]
+    assert len(titles) > 20
+    assert [title for title in titles if sanitize_resume(title).text != title] == []
+
+
 def test_only_the_first_line_can_be_taken_for_a_name() -> None:
     resume = f"{BODY}\nNorthwind Systems\nJordan Lee"
     assert sanitize_resume(resume).text == resume

@@ -164,28 +164,25 @@ _NOT_NAME_WORDS = frozenset(
 _MIN_NAME_WORDS = 2
 _MAX_NAME_WORDS = 5
 _MAX_NAME_LINE_WORDS = 10
-# Lines that can sit above the name, in lowercase without punctuation. Only a line that is nothing else is
-# skipped, so the search for a name stops before the work history.
-_TITLES = frozenset(
-    [
-        "c v",
-        "curriculum vitae",
-        "curriculum vitae cv",
-        "cv",
-        "cv resume",
-        "personal data",
-        "personal details",
-        "personal information",
-        "resume",
-        "resume cv",
-        "resumé",
-        "résumé",
-        "личная информация",
-        "личные данные",
-        "персональные данные",
-        "резюме",
-    ]
+# Surnames that are also jobs. They count as a job when they come first or with one of these words.
+_SURNAME_JOBS = frozenset(["cook", "driver", "nurse"])
+_BESIDE_A_JOB = re.compile(
+    r"""
+    \b(advanced|assistant|care|certified|chief|clinical|community|experienced|head|health|home|hospital|junior|lead
+       |licen[sc]ed|private|professional|qualified|restaurant|school|senior|service|staff|student|trainee
+       |banquet|breakfast|camp|fry|grill|kitchen|line|pastry|pizza|prep|second|short|sous
+       |ambulance|bus|cab|company|courier|delivery|forklift|freight|haul|limousine|lorry|shuttle|taxi|tow|tractor
+       |train|transit|transport|truck|vehicle
+       |charge|critical|dental|dialysis|emergency|enrolled|er|flight|general|icu|infection|mental|night|oncology
+       |operating|pa?ediatric|perioperative|practical|practice|psychiatric|public|registered|resource|scrub|surgical|theatre|travel
+       |triage|visiting|vocational|ward|wound)\b
+    """,
+    re.IGNORECASE | re.VERBOSE,
 )
+_TITLE = r"""(curriculum\s+vitae | r[eé]sum[eé] | c\.?\s?v | personal\s+(data|details|information)
+    | резюме | личные\s+данные | личная\s+информация | персональные\s+данные)\b\W*"""
+_TITLE_BEFORE_NAME = re.compile(rf"^\W*({_TITLE}){{1,2}}((of|for)\s+)?", re.IGNORECASE | re.VERBOSE)
+_TITLE_AFTER_NAME = re.compile(rf"(['’]s?\s+)?\b({_TITLE}){{1,2}}$", re.IGNORECASE | re.VERBOSE)
 _PAGE_NUMBER = re.compile(r"((page|страница|стр) )?\d{1,3}( ((of|из) )?\d{1,3})?")
 
 
@@ -228,9 +225,10 @@ def _name_on_line(line: str) -> str | None:
     if not _MIN_NAME_WORDS <= len(words) <= _MAX_NAME_WORDS:
         return None
     capitalised = 0
-    for word in words:
+    for index, word in enumerate(words):
         lowered = word.lower().rstrip(".")
-        if lowered in _NOT_NAME_WORDS:
+        is_surname = lowered in _SURNAME_JOBS and index > 0 and not _BESIDE_A_JOB.search(candidate)
+        if lowered in _NOT_NAME_WORDS and not is_surname:
             return None
         if lowered in _NAME_PARTICLES:
             continue
@@ -240,16 +238,20 @@ def _name_on_line(line: str) -> str | None:
     return candidate if capitalised >= _MIN_NAME_WORDS else None
 
 
-def _can_be_above_name(line: str) -> bool:
-    words = " ".join(re.findall(r"[^\W_]+", line.lower()))
-    return not words or words in _TITLES or bool(_PAGE_NUMBER.fullmatch(words))
+def _without_title(line: str) -> str:
+    line = _TITLE_BEFORE_NAME.sub("", line)
+    after = _TITLE_AFTER_NAME.search(line)
+    return line[: after.start()].rstrip(" |•·,:(-–—") if after else line
 
 
 def _without_name(lines: list[str]) -> tuple[list[str], int]:
     for index, line in enumerate(lines):
-        if _can_be_above_name(line):
+        rest = _without_title(line)
+        words = " ".join(re.findall(r"[^\W_]+", rest.lower()))
+        # Only a line that is nothing but a title or page number is skipped, so this stops before the work history.
+        if not words or _PAGE_NUMBER.fullmatch(words):
             continue
-        name = _name_on_line(line.strip())
+        name = _name_on_line(rest.strip())
         if name is None:
             return lines, 0
         # It can come back later in a page footer or sign-off.
