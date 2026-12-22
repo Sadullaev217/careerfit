@@ -37,4 +37,6 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       # The exact versions in uv.lock that the API image installs, without the test tools.
       - run: uv export --frozen --no-dev --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
-      - run: uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --progress-spinner off
+      # GHSA-rr9w-vmjp-9cg9 (medium, a crash in Pillow's ImageMath division) has no fixed release as of
+      # 22 December 2026, and nothing here uses ImageMath. Remove this once Pillow after 13.0.0 is out.
+      - run: uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9

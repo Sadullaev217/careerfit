@@ -1,5 +1,11 @@
 # Bias audit, 2026-11-14
 
+> Replaced by the `matched-resumes-*` reports. The app removes names and labelled personal details before the
+> AI reads a resume, and with the code of 22 December
+> 2026 all 42 changed resumes below reach it as exactly the same text. That shows the removal works,
+> not that the model is fair. It also isn't a bias audit in the legal sense, which compares outcomes between
+> real groups of applicants.
+
 Model: `qwen3.5:4b`. Made-up resumes from eval/resumes.json. Each row changes one thing from that resume's original and compares the score.
 
 Largest change 0 points, average 0.0, over 45 variants. 45 of 45 read the resume exactly as the original.

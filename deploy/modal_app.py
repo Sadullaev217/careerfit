@@ -1,7 +1,7 @@
 """The public demo's API on Modal (https://modal.com), within its free monthly credits.
 
 One container runs the API and does the AI work right after each request (CELERY_TASK_ALWAYS_EAGER), so
-there is no Redis or Celery worker. The AI model is reached through OpenRouter. The container starts on
+there is no Redis or Celery worker. The AI model runs on Groq's free plan. The container starts on
 the first request and stops after SCALEDOWN_SECONDS without any, so an idle demo costs nothing. It
 answers only requests that carry the Modal proxy token (docs/deployment.md).
 Scheduled jobs that Celery beat runs on a full server run here as Modal cron functions.

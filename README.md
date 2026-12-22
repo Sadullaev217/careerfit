@@ -36,13 +36,18 @@ seconds while the server starts.
 
 ## How the score works
 
-The score is plain arithmetic in [`scoring.py`](apps/api/app/scoring.py), so the same resume always gets
-the same score. AI does one narrow job: it decides which skills the resume shows, and it must quote the
-line that proves each one. Code throws out any claim without a quote.
+The score is plain arithmetic in [`scoring.py`](apps/api/app/scoring.py), so the same reading of a resume
+always gets the same score. AI does one narrow job: it decides which skills the resume shows, and it must
+quote the line that proves each one. Code throws out any claim without a quote.
 
 Before any AI sees a resume, the name, contact details and personal details such as age, gender or
-nationality are removed. Two checks run the real model on made-up resumes and fail if the score moves:
-one changes the personal details, the other hides instructions in the resume.
+nationality are removed. Two checks run the real model on made-up resumes: one changes the personal
+details, the other hides instructions in the resume.
+
+On 11 made-up resumes, the demo's model scores 98% against the answer key and the local one 96%. CI replays
+those recorded answers on every push, so a prompt change fails until the check is run again. The
+[reports](apps/api/eval/reports) list every miss. AI readings can still vary between runs, and the
+[security checklist](docs/security-checklist.md#real-model-results) says by how much.
 
 The skills come from ESCO, the EU's list of skills and occupations, and the job ads from Canada's
 [Job Bank open data](https://open.canada.ca/data/en/dataset/ea639e28-c0fc-48bf-b5dd-b8899bd43072).
@@ -55,7 +60,7 @@ The skills come from ESCO, the EU's list of skills and occupations, and the job 
 | Phone        | Expo SDK 58, Expo Router, React Native                                 |
 | API          | Python 3.12, FastAPI, Celery                                           |
 | Data         | Supabase: Postgres with row-level security, sign-in and file storage   |
-| AI           | Ollama on your own computer, or a free OpenRouter model in the demo    |
+| AI           | Ollama on your own computer, or Groq's free plan in the demo           |
 | Shared code  | TypeScript types, the API client and Zod schemas used by web and phone |
 | Tests and CI | pytest, Playwright, Maestro, GitHub Actions                            |
 
@@ -68,7 +73,7 @@ Browser or phone app
   └─> Vercel (web app)       checks that you are signed in, then passes the request on
         └─> Modal (API)      refuses anything without the site's token, so strangers can't wake it
               ├─> Supabase   database, sign-in, files
-              └─> OpenRouter free AI model
+              └─> Groq       free AI model
 ```
 
 Each commit on `main` that passes CI is deployed by GitHub Actions. An hourly check makes sure the site
