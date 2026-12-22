@@ -1,4 +1,4 @@
-# Checks every hour that staging answers and that OpenRouter still offers the free model the API uses.
+# Checks every hour that staging answers and that Groq still offers the free model the API uses.
 # A failed run is the alert: GitHub emails whoever enabled Actions notifications for failed scheduled
 # runs (docs/runbook.md). Addresses come from repository variables; an environment without them is
 # skipped.
