@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Check, Loader2 } from 'lucide-react';
 import { ApiError, type Analysis } from '@careerfit/shared';
 import { ActionPlan } from '@/components/results/action-plan';
@@ -88,7 +88,9 @@ function LoadingResult() {
 
 function AnalysisView() {
   const { t, path, date, maybe } = useI18n();
-  const { id } = useParams<{ id: string }>();
+  // From the address, because on Vercel useParams() can return Next.js's own placeholder instead of the id
+  // when this page opens from another one (https://github.com/vercel/next.js/pull/100061).
+  const id = usePathname().split('/')[3];
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [tab, setTab] = useState('overview');
