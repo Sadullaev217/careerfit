@@ -7,7 +7,8 @@
 | End-to-end (web)                     | `apps/web/e2e`, Playwright                                                                    | `e2e` job, against a local Supabase    |
 | End-to-end (mobile)                  | `apps/mobile/.maestro`, Maestro                                                               | By hand or on EAS (see below)          |
 | Docker image                         | `apps/api/Dockerfile` builds and answers `/health`                                            | `docker` job                           |
-| Real-model checks                    | `apps/api/eval` (bias audit, injection, scoring)                                              | No: they need a model and take minutes |
+| Resume reading accuracy              | `apps/api/eval/run_eval.py`, replayed from recorded answers                                   | `api` job, without calling a model     |
+| Other real-model checks              | `apps/api/eval` (matched resumes, injection, skill matching)                                  | No: they need a model and take minutes |
 
 ## Web end-to-end tests
 

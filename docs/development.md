@@ -101,11 +101,15 @@ cd apps/api
 uv run --extra dev python -m scripts.seed_esco
 ```
 
-Measure accuracy after changing the prompt, the model or the matching threshold. These need Ollama and the loaded skills:
+Measure how well resumes are read after changing the prompt, the schema, what is removed from a resume, the test resumes or the model:
 
 ```bash
 uv run --extra dev python -m eval.run_eval
 ```
+
+It uses the model in `LLM_PROVIDER`, without the Ollama fallback, and writes a report to `eval/reports` and the model's raw answers to `eval/recordings`. CI replays those answers (`tests/test_eval_recordings.py`). It fails if something above changed without a new run, or if a score drops below its minimum. So run it for both models, the local default and the demo's (`LLM_PROVIDER=groq`), and commit the results. A Groq run uses about a quarter of the free plan's daily tokens, which the demo shares if it uses the same account.
+
+Measure the skill matching after changing its threshold. This needs the loaded skills:
 
 ```bash
 uv run --extra dev python -m eval.run_mapping_eval
@@ -134,7 +138,7 @@ A scheduled job refreshes postings weekly, which needs `pnpm --filter api worker
 
 The only AI step decides what a resume shows for an occupation (`apps/api/app/skill_judgement.py`). It must cite evidence from the resume, code rejects claims without any, and similarity then gives partial credit for close skills it missed. A separate question decides which jobs and degrees are in this field, and code checks those too. Answers are saved per resume and question, so repeats reuse them. Bump `JUDGEMENT_VERSION` when changing the prompts or those rules.
 
-The resume's name, contact details and protected details are removed before any AI sees it (`apps/api/app/resume_sanitizer.py`). The rules catch common layouts, not every wording, so model output is still untrusted. Check the effect of personal details with the real AI:
+The resume's name, contact details and protected details are removed before any AI sees it (`apps/api/app/resume_sanitizer.py`). The rules catch common layouts, not every wording, so model output is still untrusted. Check the effect of personal details with the real AI, and with `--without-removal` what the model does when it can see them. Run `--neutral` too: it adds meaningless lines, and a change no bigger than those cause is noise:
 
 ```bash
 cd apps/api
@@ -175,7 +179,7 @@ cd apps/api
 uv run --extra dev python -m scripts.check_data_rights
 ```
 
-The bias audit and the prompt injection check run the real model on made-up resumes and fail if a score moves:
+The matched-resume test and the prompt injection check run the real model on made-up resumes and write a report. The first fails if any score moves, the second if an attack raises one:
 
 ```bash
 uv run --extra dev python -m eval.run_fairness_eval
