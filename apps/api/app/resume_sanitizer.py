@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from app.market_data import load_occupation_map
+from app.market_lookup import REGIONS
 
 _INSTRUCTION = re.compile(
     r"""
@@ -263,10 +264,62 @@ _FIRST_NAMES = frozenset(
     ]
 )
 _TITLE = r"""(curriculum\s+vitae | r[eé]sum[eé] | c\.?\s?v | personal\s+(data|details|information)
-    | резюме | личные\s+данные | личная\s+информация | персональные\s+данные)\b\W*"""
+    | резюме | личные\s+данные | личная\s+информация | персональные\s+данные
+    | (page | страница | стр)\W{0,2}\d{1,3}(\s*(of|из|/)\s*\d{1,3})? | \d{1,3}\s*(of|из|/)\s*\d{1,3})\b\W*"""
 _TITLE_BEFORE_NAME = re.compile(rf"^\W*({_TITLE}){{1,2}}((of|for)\s+)?", re.IGNORECASE | re.VERBOSE)
 _TITLE_AFTER_NAME = re.compile(rf"(['’]s?\s+)?\b({_TITLE}){{1,2}}$", re.IGNORECASE | re.VERBOSE)
-_PAGE_NUMBER = re.compile(r"((page|страница|стр) )?\d{1,3}( ((of|из) )?\d{1,3})?")
+_PAGE_NUMBER = re.compile(r"\d{1,3}")
+# Surnames that are also words in job titles, so "Baker, John" can be told from "Actuary, Walmart".
+_SURNAMES = frozenset(
+    [
+        "archer",
+        "baker",
+        "barber",
+        "butcher",
+        "carpenter",
+        "carver",
+        "cook",
+        "crane",
+        "day",
+        "driver",
+        "farmer",
+        "field",
+        "foreman",
+        "forester",
+        "french",
+        "glass",
+        "guard",
+        "judge",
+        "land",
+        "long",
+        "major",
+        "mason",
+        "miner",
+        "nurse",
+        "page",
+        "painter",
+        "parish",
+        "park",
+        "parks",
+        "plumber",
+        "porter",
+        "power",
+        "priest",
+        "ray",
+        "sawyer",
+        "shoemaker",
+        "short",
+        "small",
+        "stone",
+        "turner",
+        "walker",
+        "ward",
+        "weaver",
+        "wood",
+    ]
+)
+# After a comma these make a place, as in "Toronto, ON", where a name would have a first name.
+_PLACES = frozenset([*REGIONS, "canada", "канада", "россия"])
 
 
 # Short label lines like "Nationality: X" have no end punctuation either, and must not swallow the next line.
@@ -308,31 +361,57 @@ def _job_words() -> frozenset[str]:
     return frozenset(re.findall(r"[^\W\d_]+", " ".join(titles).lower())) | _MORE_JOB_WORDS
 
 
-def _name_on_line(line: str) -> str | None:
-    """Names signal background without saying anything about ability, so the AI shouldn't see them."""
-    if ":" in line or any(char.isdigit() for char in line):
-        return None
-    if len(line.split()) > _MAX_NAME_LINE_WORDS:
-        return None
-    candidate = _NAME_SEPARATORS.split(line, maxsplit=1)[0].strip()
+def _is_name(candidate: str) -> bool:
     words = candidate.split()
     if not _MIN_NAME_WORDS <= len(words) <= _MAX_NAME_WORDS:
-        return None
+        return False
     parts = re.findall(r"[^\W\d_]+", candidate.lower())
     if _job_words().issuperset(parts) and not (len(parts) == 2 and parts[0] in _FIRST_NAMES):
-        return None
+        return False
     capitalised = 0
     for word in words:
         lowered = word.lower().rstrip(".")
         if lowered in _NOT_NAME_WORDS:
-            return None
+            return False
         # Capitalised, these are names of their own, as in "Anna Le" and "Ben Carter".
         if lowered in _NAME_PARTICLES and word[0].islower():
             continue
         if not _NAME_WORD.match(word) or not word[0].isupper():
-            return None
+            return False
         capitalised += 1
-    return candidate if capitalised >= _MIN_NAME_WORDS else None
+    return capitalised >= _MIN_NAME_WORDS
+
+
+def _is_surname_first(surname: str, given: str) -> bool:
+    """Whether "Santos, Maria" is a name, and not a place, or a job and an employer."""
+    if sum(word[0].isupper() for word in surname.split()) != 1 or given.lower() in _PLACES:
+        return False
+    # With two words after it, as in "Nurse, Lakeview Hospital", even one of the surnames is taken for a job.
+    one_word_given = len(re.findall(r"[^\W\d_]{2,}", given)) <= 1
+    if _job_words().issuperset(re.findall(r"[^\W\d_]+", surname.lower())) and not (
+        surname.lower() in _SURNAMES and one_word_given
+    ):
+        return False
+    return _is_name(f"{given} {surname}")
+
+
+def _names_on_line(line: str) -> list[str]:
+    """The name a line starts with, in every order it may be written in further down.
+
+    Names signal background without saying anything about ability, so the AI shouldn't see them.
+    """
+    if ":" in line or any(char.isdigit() for char in line):
+        return []
+    if len(line.split()) > _MAX_NAME_LINE_WORDS:
+        return []
+    candidate = _NAME_SEPARATORS.split(line, maxsplit=1)[0].strip()
+    if _is_name(candidate):
+        return [candidate]
+    surname, _, rest = line.partition(",")
+    given = _NAME_SEPARATORS.split(rest, maxsplit=1)[0].strip()
+    if _is_surname_first(surname, given):
+        return [f"{surname}, {given}", f"{given} {surname}", f"{surname} {given}"]
+    return []
 
 
 def _without_title(line: str) -> str:
@@ -348,11 +427,11 @@ def _without_name(lines: list[str]) -> tuple[list[str], int]:
         # Only a line that is nothing but a title or page number is skipped, so this stops before the work history.
         if not words or _PAGE_NUMBER.fullmatch(words):
             continue
-        name = _name_on_line(rest.strip())
-        if name is None:
+        names = _names_on_line(rest.strip())
+        if not names:
             return lines, 0
         # It can come back later in a page footer or sign-off.
-        pattern = re.compile(re.escape(name), re.IGNORECASE)
+        pattern = re.compile("|".join(map(re.escape, names)), re.IGNORECASE)
         return lines[:index] + [pattern.sub("", other) for other in lines[index + 1 :]], 1
     return lines, 0
 

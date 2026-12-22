@@ -223,6 +223,22 @@ BODY = "Work experience\nSoftware Developer at Acme, 2019-01 - 2021-03\nSkills: 
         "Al Green",
         "Van Morrison",
         "Di Wu",
+        "Santos, Maria",
+        "SANTOS, MARIA",
+        "Santos, Maria Elena | Toronto",
+        "Santos, Maria, RN",
+        "Smith, J.",
+        "van der Berg, Anna",
+        "Baker, John",
+        "Иванова, Анна Сергеевна",
+        "Maria Santos Page 1 of 2",
+        "Maria Santos - page 1",
+        "Maria Santos | 1 of 2",
+        "Maria Santos 1/2",
+        "Page 1 of 2 Maria Santos",
+        "Resume - Maria Santos - Page 1 of 2",
+        "Santos, Maria - Page 1",
+        "Иванова Анна, стр. 1 из 2",
         "Nguyen Thi Lan",
         "J. Smith",
         "Jordan Lee | Senior Software Engineer | Toronto",
@@ -254,6 +270,17 @@ def test_the_name_is_removed(first_line: str) -> None:
         "Summary: experienced nurse",
         "Built payment systems in Python for ten years",
         "Northwind Systems 2019 - 2021",
+        "Toronto, Ontario",
+        "Toronto, ON",
+        "Торонто, Канада",
+        "Accountant, Acme",
+        "Nurse, Lakeview Hospital",
+        "Industrial Painter, Acme",
+        "Actuary, Walmart",
+        "Carpenter-Joiner, Lakeview Hospital",
+        "Cook, Line",
+        "Software Developer Page 1 of 2",
+        "Page 1 of 2 Registered Nurse",
     ],
 )
 def test_other_first_lines_are_kept(first_line: str) -> None:
@@ -299,7 +326,7 @@ def test_the_name_is_removed_below_a_title_or_page_number(above: str, name: str)
         "CV\nEducation\nLakeview College",
         "Resume\nSummary: experienced nurse\nLakeview Hospital",
         "Page 1 of 2\nNurse at Lakeview\nToronto College",
-        "Page 1 of 2 Northwind Systems\nLakeview Hospital",
+        "Page 1 of 2 Registered Nurse\nLakeview Hospital",
         "Резюме\nГлавный бухгалтер\nСеверный Ветер",
         "Резюме\nОпыт работы\nСеверный Ветер\nИнженер",
         "Страница 1 из 2\nОбразование\nМосковский Университет",
@@ -423,6 +450,11 @@ def test_the_name_is_removed_wherever_it_comes_back() -> None:
     result = sanitize_resume(f"Jordan Lee\n{BODY}\nJordan Lee - page 2\nSigned, jordan lee")
     assert "jordan" not in result.text.lower()
     assert "page 2" in result.text
+
+
+def test_a_surname_first_name_is_removed_in_either_order() -> None:
+    result = sanitize_resume(f"Santos, Maria\n{BODY}\nSigned, Maria Santos\nSANTOS, MARIA - page 2")
+    assert result.text == f"{BODY}\nSigned, \n - page 2"
 
 
 def test_a_name_after_a_protected_line_is_still_found() -> None:
