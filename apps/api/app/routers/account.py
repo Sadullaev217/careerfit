@@ -82,13 +82,25 @@ def account_plan(user: User) -> PlanResponse:
 
 
 @router.get("/account/consent", response_model=ConsentResponse)
-def get_consent(user: User) -> ConsentResponse:
+def get_consent(user: User, names_provider: bool = False) -> ConsentResponse:
+    """`names_provider` is sent by apps whose agreement is true for any provider, even a new one."""
     row = consent.current(store, user.id)
+    processing = consent.ai_processing()
+    if row is None and not names_provider and processing not in consent.SHOWN_BY_OLDER_APPS:
+        # An older app would ask people to agree to something false. After this error it shows no
+        # agreement, and uploads stay refused until they agree on the website or in a newer app.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={
+                "code": "app_outdated",
+                "message": "Update the app, or review and accept the privacy policy on the website.",
+            },
+        )
     return ConsentResponse(
         version=consent.current_version(),
         accepted=row is not None,
         accepted_at=str(row["accepted_at"]) if row else None,
-        ai_processing=consent.ai_processing(),
+        ai_processing=processing,
     )
 
 

@@ -13,9 +13,21 @@ from fastapi import HTTPException, status
 from app.config import settings
 
 # Change when the privacy policy or terms change in a way people must agree to again.
-POLICY_DATE = "2026-11-24"
+POLICY_DATE = "2026-12-22"
 
-AiProcessing = Literal["self_hosted", "openrouter"]
+AiProcessing = Literal["self_hosted", "openrouter", "groq"]
+
+# Who reads the resume for each LLM_PROVIDER. A provider missing here is refused, so the agreement can
+# never say "our own server" about a company it doesn't know.
+_PROCESSING: dict[str, AiProcessing] = {
+    "ollama": "self_hosted",
+    "demo": "self_hosted",  # fixed answers without any AI, for tests
+    "openrouter": "openrouter",
+    "groq": "groq",
+}
+
+# Phone apps up to 1.0.1 have wording for these only, and call anything else CareerFit's own server.
+SHOWN_BY_OLDER_APPS: frozenset[AiProcessing] = frozenset({"self_hosted", "openrouter"})
 
 
 class ConsentStore(Protocol):
@@ -23,7 +35,10 @@ class ConsentStore(Protocol):
 
 
 def ai_processing() -> AiProcessing:
-    return "openrouter" if settings.llm_provider == "openrouter" else "self_hosted"
+    processing = _PROCESSING.get(settings.llm_provider)
+    if processing is None:
+        raise ValueError(f"Unknown LLM provider: {settings.llm_provider}")
+    return processing
 
 
 def current_version() -> str:
