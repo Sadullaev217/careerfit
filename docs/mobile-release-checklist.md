@@ -67,25 +67,29 @@ Answers for App Store Connect's "App Privacy" section, based on what the app doe
 Other answers:
 
 - No data is used for tracking, and there's no advertising.
-- Resume text is read by an AI model that CareerFit runs itself (Ollama), unless the API is set to use a
-  hosted model through OpenRouter. Then it goes to OpenRouter and the model's provider, which act as
-  service providers and, by OpenRouter's records, don't train on it. Check which one production uses
-  before answering, and name the provider in the privacy policy (see [ai-providers.md](ai-providers.md)).
+- Resume text is read by Groq's hosted model in the demo. Groq acts as a service provider, its terms rule
+  out training on the text, and it may log it for up to 30 days. The API can also use a model CareerFit
+  runs itself (Ollama) or one through OpenRouter, where the text goes to OpenRouter and the model's
+  provider. Check which one production uses before answering, and name the provider in the privacy policy
+  (see [ai-providers.md](ai-providers.md)).
+- Builds up to 1.0.1 have no wording for Groq and would call it CareerFit's own server. The API doesn't
+  give them the agreement, so they can't upload or score a resume until the person agrees on the website
+  or installs a newer build.
 - Notifications carry fixed text and a report id, never anything from a resume, because they pass through
   Apple's and Google's servers and show on lock screens.
 - Export compliance: `ITSAppUsesNonExemptEncryption` is `false`, because only standard HTTPS is used.
 
 ## Google Play: data safety form
 
-| Question                                     | Answer                                                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Does the app collect or share user data?     | Collects. Nothing is shared with third parties; Supabase, Expo, RevenueCat and Stripe act as service providers      |
-| Personal info                                | Email address, user IDs. Required, for app functionality and account management                                     |
-| Files and docs                               | Resumes and cover letters. Required, for app functionality                                                          |
-| Device or other IDs                          | Notification token. Optional, for app functionality                                                                 |
-| Financial info                               | Purchase history (Pro, reports). Optional, for app functionality. Payment details stay with Apple, Google or Stripe |
-| Is data encrypted in transit?                | Yes, once the API is on https (see above)                                                                           |
-| Can people ask for their data to be deleted? | Yes, in the app (Settings, Delete my account) and on the web (Settings)                                             |
+| Question                                     | Answer                                                                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Does the app collect or share user data?     | Collects. Nothing is shared with third parties; Supabase, Groq, Expo, RevenueCat and Stripe act as service providers |
+| Personal info                                | Email address, user IDs. Required, for app functionality and account management                                      |
+| Files and docs                               | Resumes and cover letters. Required, for app functionality                                                           |
+| Device or other IDs                          | Notification token. Optional, for app functionality                                                                  |
+| Financial info                               | Purchase history (Pro, reports). Optional, for app functionality. Payment details stay with Apple, Google or Stripe  |
+| Is data encrypted in transit?                | Yes, once the API is on https (see above)                                                                            |
+| Can people ask for their data to be deleted? | Yes, in the app (Settings, Delete my account) and on the web (Settings)                                              |
 
 ## Account and data deletion
 

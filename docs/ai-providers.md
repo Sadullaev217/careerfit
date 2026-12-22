@@ -41,16 +41,23 @@ and require them all; the client rewrites each schema that way, and optional fie
 
 ## Privacy
 
-- Every request sets `provider.data_collection` to `deny`, so OpenRouter routes only to providers that,
-  by its records, don't collect or train on prompts. This holds even if the account setting is changed.
+- Groq's [services agreement](https://console.groq.com/docs/legal/services-agreement) (section 4.2, last
+  modified 22 June 2026) doesn't let it train on inputs or outputs without permission. By default it keeps
+  neither, but it [may log them](https://console.groq.com/docs/your-data) for up to 30 days, or longer if
+  the law requires, to fix errors or investigate abuse, on servers in the United States. Zero Data
+  Retention turns that logging off. The policy and the agreement describe the default, because the API
+  can't check the account's setting. These terms were read on 22 December 2026.
+- Every OpenRouter request sets `provider.data_collection` to `deny`, so it goes only to providers that, by
+  OpenRouter's records, don't collect or train on prompts. This holds even if the account setting is changed.
 - OpenRouter doesn't store prompts unless input/output logging is turned on. It keeps request metadata
   (token counts, timing), not content.
 - Providers keep prompts for their own reasons, such as abuse checks. OpenRouter lists each provider's
   retention at https://openrouter.ai/docs/guides/privacy/provider-logging. Baidu, which serves the
   default model, doesn't train on prompts but keeps them for an unstated period, on servers in China.
-- The privacy policy and the store privacy answers have to name the provider before a release that uses
-  OpenRouter.
-- Resume text is never logged by the API, on either provider.
+- The agreement screen names the provider from `LLM_PROVIDER` (`apps/api/app/consent.py`). The privacy
+  policy (`apps/web/src/content/legal.ts`) and the store privacy answers name Groq, so change both by hand
+  before a release that uses another one.
+- Resume text is never logged by the API, on any provider.
 
 ## Limits of the free models
 

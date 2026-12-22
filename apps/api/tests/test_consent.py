@@ -9,7 +9,8 @@ from app.routers import analyses, documents
 from tests import sample_files
 from tests.helpers import USER_ID, FakeStore, auth_headers
 
-SELF_HOSTED = "2026-11-24.self_hosted"
+SELF_HOSTED = "2026-12-22.self_hosted"
+GROQ = "2026-12-22.groq"
 
 
 class _Queue:
@@ -120,7 +121,7 @@ def test_switching_to_a_hosted_model_asks_again(
     client.post("/account/consent", headers=auth_headers(), json={"version": SELF_HOSTED})
     monkeypatch.setattr(settings, "llm_provider", "openrouter")
     status = status_of(client)
-    assert status["version"] == "2026-11-24.openrouter"
+    assert status["version"] == "2026-12-22.openrouter"
     assert status["aiProcessing"] == "openrouter"
     assert status["accepted"] is False
     assert upload(client) == 403
@@ -128,3 +129,61 @@ def test_switching_to_a_hosted_model_asks_again(
 
 def test_the_version_names_the_policy_date() -> None:
     assert consent.current_version().startswith(consent.POLICY_DATE)
+
+
+@pytest.mark.parametrize(
+    ("provider", "processing"),
+    [
+        ("ollama", "self_hosted"),
+        ("demo", "self_hosted"),
+        ("openrouter", "openrouter"),
+        ("groq", "groq"),
+    ],
+)
+def test_each_provider_is_named_as_itself(
+    monkeypatch: pytest.MonkeyPatch, provider: str, processing: str
+) -> None:
+    monkeypatch.setattr(settings, "llm_provider", provider)
+    assert consent.ai_processing() == processing
+    assert consent.current_version() == f"{consent.POLICY_DATE}.{processing}"
+
+
+@pytest.mark.parametrize("provider", ["something-else", "Groq", ""])
+def test_an_unknown_provider_is_refused(monkeypatch: pytest.MonkeyPatch, provider: str) -> None:
+    monkeypatch.setattr(settings, "llm_provider", provider)
+    with pytest.raises(ValueError, match="Unknown LLM provider"):
+        consent.ai_processing()
+    with pytest.raises(ValueError, match="Unknown LLM provider"):
+        consent.current_version()
+
+
+def test_groq_is_named_to_apps_that_can_say_so(
+    client: TestClient, new_person: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client.post("/account/consent", headers=auth_headers(), json={"version": SELF_HOSTED})
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    response = client.get("/account/consent?names_provider=true", headers=auth_headers())
+    assert response.json() == {
+        "version": GROQ,
+        "accepted": False,
+        "acceptedAt": None,
+        "aiProcessing": "groq",
+    }
+    assert upload(client) == 403
+    client.post("/account/consent", headers=auth_headers(), json={"version": GROQ})
+    assert upload(client) == 202
+
+
+def test_an_older_app_never_shows_the_wrong_provider(
+    client: TestClient, new_person: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # It would call Groq "CareerFit's own server", so it gets no agreement to show, and no upload.
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    refused = client.get("/account/consent", headers=auth_headers())
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "app_outdated"
+    assert upload(client) == 403
+    # After agreeing on the website, the older app works again.
+    client.post("/account/consent", headers=auth_headers(), json={"version": GROQ})
+    assert status_of(client)["accepted"] is True
+    assert upload(client) == 202

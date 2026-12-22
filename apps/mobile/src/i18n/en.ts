@@ -254,6 +254,10 @@ export const en = {
       "An AI model on CareerFit's own server reads your resume. It isn't sent to an outside AI company.",
     aiHosted:
       'An AI model from Baidu, reached through OpenRouter, reads your resume. Neither uses it to train AI models. Baidu may keep it for a while, on servers in China.',
+    aiGroq:
+      "An AI model run by Groq, a US company, reads your resume. Groq's terms don't let it train AI models on your resume. Groq normally keeps no copy, but may store one in the United States for up to 30 days, or longer if the law requires, to fix errors or check for abuse.",
+    aiOther:
+      'An AI model reads your resume, which may be sent to the company that runs the model. The Privacy Policy names the company and says what it may keep.',
     personalDetails:
       "We remove your name, contact details and details like age or nationality before the AI sees your resume. Unusual layouts can slip through, so leave out anything you don't want read.",
     retention:
