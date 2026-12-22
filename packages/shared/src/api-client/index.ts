@@ -126,7 +126,8 @@ export function createApiClient(baseUrl: string, getToken?: GetToken) {
       me: () => request<Me>('/me'),
       plan: () => request<PlanInfo>('/account/plan'),
       delete: () => request<void>('/account', { method: 'DELETE' }),
-      consent: () => request<ConsentStatus>('/account/consent'),
+      /** names_provider tells the API that this app never calls an unknown provider our own server. */
+      consent: () => request<ConsentStatus>('/account/consent?names_provider=true'),
       /** ApiError 409 "consent_outdated" if the version changed since it was shown. */
       acceptConsent: (version: string) => post<void>('/account/consent', { version }),
       withdrawConsent: () => request<void>('/account/consent', { method: 'DELETE' }),

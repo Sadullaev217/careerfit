@@ -8,7 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useConsent } from '@/hooks/use-consent';
 import { useI18n } from '@/i18n/provider';
+import type { TextKey } from '@/i18n/translate';
 import { getApi } from '@/lib/api';
+
+const AI_TEXT: Record<ConsentStatus['aiProcessing'], TextKey> = {
+  self_hosted: 'consent.aiSelfHosted',
+  openrouter: 'consent.aiHosted',
+  groq: 'consent.aiGroq',
+};
 
 /**
  * Shows the agreement instead of `children` until the person accepts it. Used where CareerFit reads a
@@ -74,9 +81,8 @@ export function ConsentScreen({
       </h2>
       <p className="text-muted-foreground">{t('consent.intro')}</p>
       <ul className="flex list-disc flex-col gap-2 ps-5">
-        <li>
-          {t(consent.aiProcessing === 'openrouter' ? 'consent.aiHosted' : 'consent.aiSelfHosted')}
-        </li>
+        {/* A provider newer than this page gets wording that is true for any provider. */}
+        <li>{t(AI_TEXT[consent.aiProcessing] ?? 'consent.aiOther')}</li>
         <li>{t('consent.personalDetails')}</li>
         <li>{t('consent.retention')}</li>
         <li>{t('consent.rights')}</li>

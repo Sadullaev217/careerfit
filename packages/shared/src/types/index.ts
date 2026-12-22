@@ -19,8 +19,11 @@ export interface ConsentStatus {
   version: string;
   accepted: boolean;
   acceptedAt: string | null;
-  /** Where resumes are read: CareerFit's own server, or a hosted model through OpenRouter. */
-  aiProcessing: 'self_hosted' | 'openrouter';
+  /**
+   * Who reads resumes: CareerFit's own server, a model through OpenRouter, or Groq. An installed app can
+   * meet a newer value than it knows, so screens need wording for that too.
+   */
+  aiProcessing: 'self_hosted' | 'openrouter' | 'groq';
 }
 
 export interface PlanInfo {

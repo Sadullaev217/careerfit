@@ -4,11 +4,17 @@ import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { apiErrorCode, type ConsentStatus } from '@careerfit/shared';
 import { Body, Button, Card, Heading, Muted, Notice } from '@/components/ui';
-import { useI18n, type Locale } from '@/i18n';
+import { useI18n, type Locale, type TextKey } from '@/i18n';
 import { api, WEB_URL } from '@/lib/api';
 import { colors, MIN_TOUCH, radius, space, type } from '@/theme';
 
 export type LegalPage = 'privacy' | 'terms' | 'how-scoring-works';
+
+const AI_TEXT: Record<ConsentStatus['aiProcessing'], TextKey> = {
+  self_hosted: 'consent.aiSelfHosted',
+  openrouter: 'consent.aiHosted',
+  groq: 'consent.aiGroq',
+};
 
 /** The policy pages live on the website, in the app's language. */
 export function openLegalPage(locale: Locale, page: LegalPage) {
@@ -109,7 +115,8 @@ export function ConsentCard({
   }
 
   const points = [
-    t(consent.aiProcessing === 'openrouter' ? 'consent.aiHosted' : 'consent.aiSelfHosted'),
+    // A provider newer than this app gets wording that is true for any provider.
+    t(AI_TEXT[consent.aiProcessing] ?? 'consent.aiOther'),
     t('consent.personalDetails'),
     t('consent.retention'),
     t('consent.rights'),
