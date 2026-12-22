@@ -239,6 +239,7 @@ _MORE_JOB_WORDS = frozenset(
         "transit",
         "triage",
         "uber",
+        "van",
         "ward",
         "wound",
     ]
@@ -325,7 +326,8 @@ def _name_on_line(line: str) -> str | None:
         lowered = word.lower().rstrip(".")
         if lowered in _NOT_NAME_WORDS:
             return None
-        if lowered in _NAME_PARTICLES:
+        # Capitalised, these are names of their own, as in "Anna Le" and "Ben Carter".
+        if lowered in _NAME_PARTICLES and word[0].islower():
             continue
         if not _NAME_WORD.match(word) or not word[0].isupper():
             return None
