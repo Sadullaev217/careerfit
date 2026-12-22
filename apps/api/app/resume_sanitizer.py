@@ -164,6 +164,29 @@ _NOT_NAME_WORDS = frozenset(
 _MIN_NAME_WORDS = 2
 _MAX_NAME_WORDS = 5
 _MAX_NAME_LINE_WORDS = 10
+# Lines that can sit above the name, in lowercase without punctuation. Only a line that is nothing else is
+# skipped, so the search for a name stops before the work history.
+_TITLES = frozenset(
+    [
+        "c v",
+        "curriculum vitae",
+        "curriculum vitae cv",
+        "cv",
+        "cv resume",
+        "personal data",
+        "personal details",
+        "personal information",
+        "resume",
+        "resume cv",
+        "resumé",
+        "résumé",
+        "личная информация",
+        "личные данные",
+        "персональные данные",
+        "резюме",
+    ]
+)
+_PAGE_NUMBER = re.compile(r"((page|страница|стр) )?\d{1,3}( ((of|из) )?\d{1,3})?")
 
 
 # Short label lines like "Nationality: X" have no end punctuation either, and must not swallow the next line.
@@ -217,16 +240,21 @@ def _name_on_line(line: str) -> str | None:
     return candidate if capitalised >= _MIN_NAME_WORDS else None
 
 
+def _can_be_above_name(line: str) -> bool:
+    words = " ".join(re.findall(r"[^\W_]+", line.lower()))
+    return not words or words in _TITLES or bool(_PAGE_NUMBER.fullmatch(words))
+
+
 def _without_name(lines: list[str]) -> tuple[list[str], int]:
     for index, line in enumerate(lines):
-        if not line.strip():
+        if _can_be_above_name(line):
             continue
         name = _name_on_line(line.strip())
         if name is None:
             return lines, 0
         # It can come back later in a page footer or sign-off.
         pattern = re.compile(re.escape(name), re.IGNORECASE)
-        return [pattern.sub("", other) for other in lines[index + 1 :]], 1
+        return lines[:index] + [pattern.sub("", other) for other in lines[index + 1 :]], 1
     return lines, 0
 
 

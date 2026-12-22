@@ -254,6 +254,55 @@ def test_other_first_lines_are_kept(first_line: str) -> None:
     assert result.personal_lines_removed == 0
 
 
+@pytest.mark.parametrize(
+    "above",
+    [
+        "RESUME",
+        "Résumé",
+        "Curriculum Vitae",
+        "Curriculum Vitae (CV)",
+        "C.V.",
+        "Resume / CV",
+        "Personal Information",
+        "Page 1 of 1",
+        "- 1 -",
+        "1/2",
+        "RESUME\n\nPage 1 of 2\n----------",
+        "Резюме",
+        "РЕЗЮМЕ:",
+        "Личные данные",
+        "Страница 1 из 2",
+        "Стр. 1",
+        "Резюме\nПерсональные данные",
+    ],
+)
+@pytest.mark.parametrize("name", ["Maria Santos", "Иванова Анна Сергеевна"])
+def test_the_name_is_removed_below_a_title_or_page_number(above: str, name: str) -> None:
+    result = sanitize_resume(f"{above}\n{name}\n{BODY}\n{name}, page 2")
+    assert result.text == f"{above}\n{BODY}\n, page 2"
+    assert result.personal_lines_removed == 1
+
+
+@pytest.mark.parametrize(
+    "resume",
+    [
+        "RESUME\nRegistered Nurse\nLakeview Hospital\nToronto College",
+        "Curriculum Vitae\nWork Experience\nNorthwind Systems\nSoftware Developer",
+        "CV\nEducation\nLakeview College",
+        "Resume\nSummary: experienced nurse\nLakeview Hospital",
+        "Page 1 of 2\nNurse at Lakeview\nToronto College",
+        "Page 1 of 2 Northwind Systems\nLakeview Hospital",
+        "Резюме\nГлавный бухгалтер\nСеверный Ветер",
+        "Резюме\nОпыт работы\nСеверный Ветер\nИнженер",
+        "Страница 1 из 2\nОбразование\nМосковский Университет",
+    ],
+)
+def test_work_and_schools_below_a_title_are_kept(resume: str) -> None:
+    result = sanitize_resume(resume)
+    assert result.text == resume
+    assert result.personal_lines_removed == 0
+
+
 def test_only_the_first_line_can_be_taken_for_a_name() -> None:
     resume = f"{BODY}\nNorthwind Systems\nJordan Lee"
     assert sanitize_resume(resume).text == resume
