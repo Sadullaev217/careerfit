@@ -7,6 +7,9 @@ only its use as a label or a command counts.
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
+
+from app.market_data import load_occupation_map
 
 _INSTRUCTION = re.compile(
     r"""
@@ -98,86 +101,165 @@ _NOT_NAME_WORDS = frozenset(
     [
         "accountant",
         "administrator",
+        "agent",
         "analyst",
         "architect",
+        "assembler",
         "assistant",
+        "associate",
+        "attendant",
         "attorney",
         "chef",
+        "cleaner",
+        "clerk",
         "consultant",
         "contact",
-        "cook",
         "coordinator",
         "curriculum",
         "cv",
         "designer",
         "developer",
         "director",
-        "driver",
         "education",
         "employment",
         "engineer",
         "experience",
         "history",
+        "inspector",
+        "installer",
+        "instructor",
+        "laborer",
+        "labourer",
         "languages",
         "lawyer",
         "manager",
-        "nurse",
+        "mechanic",
         "objective",
         "officer",
+        "operator",
+        "photographer",
+        "practitioner",
         "profile",
         "programmer",
         "projects",
         "references",
-        "resume",
+        "representative",
+        "researcher",
         "résumé",
+        "resume",
         "scientist",
         "skills",
         "specialist",
         "summary",
+        "supervisor",
         "teacher",
         "technician",
+        "technologist",
+        "therapist",
         "vitae",
         "welder",
         "work",
+        "worker",
+        "администратор",
         "аналитик",
         "бухгалтер",
+        "ведущий",
         "водитель",
         "врач",
+        "главный",
         "директор",
         "инженер",
-        "менеджер",
+        "кассир",
+        "консультант",
         "медсестра",
+        "менеджер",
+        "механик",
+        "младший",
         "навыки",
+        "начальник",
         "образование",
+        "оператор",
         "опыт",
         "повар",
+        "помощник",
         "программист",
+        "продавец",
         "работы",
         "разработчик",
         "резюме",
+        "руководитель",
         "сварщик",
+        "секретарь",
         "специалист",
+        "старший",
         "учитель",
+        "экономист",
+        "электрик",
         "юрист",
     ]
 )
 _MIN_NAME_WORDS = 2
 _MAX_NAME_WORDS = 5
 _MAX_NAME_LINE_WORDS = 10
-# Surnames that are also jobs. They count as a job when they come first or with one of these words.
-_SURNAME_JOBS = frozenset(["cook", "driver", "nurse"])
-_BESIDE_A_JOB = re.compile(
-    r"""
-    \b(advanced|assistant|care|certified|chief|clinical|community|experienced|head|health|home|hospital|junior|lead
-       |licen[sc]ed|private|professional|qualified|restaurant|school|senior|service|staff|student|trainee
-       |banquet|breakfast|camp|fry|grill|kitchen|line|pastry|pizza|prep|second|short|sous
-       |ambulance|bus|cab|company|courier|delivery|forklift|freight|haul|limousine|lorry|shuttle|taxi|tow|tractor
-       |train|transit|transport|truck|vehicle
-       |charge|critical|dental|dialysis|emergency|enrolled|er|flight|general|icu|infection|mental|night|oncology
-       |operating|pa?ediatric|perioperative|practical|practice|psychiatric|public|registered|resource|scrub|surgical|theatre|travel
-       |triage|visiting|vocational|ward|wound)\b
-    """,
-    re.IGNORECASE | re.VERBOSE,
+# Common in job titles but missing from the occupation file.
+_MORE_JOB_WORDS = frozenset(
+    [
+        "ambulance",
+        "breakfast",
+        "cab",
+        "camp",
+        "charge",
+        "company",
+        "critical",
+        "dialysis",
+        "enrolled",
+        "er",
+        "experienced",
+        "fry",
+        "grill",
+        "hospital",
+        "icu",
+        "infection",
+        "limousine",
+        "lorry",
+        "oncology",
+        "operating",
+        "paediatric",
+        "pediatric",
+        "perioperative",
+        "prep",
+        "psychiatric",
+        "qualified",
+        "scrub",
+        "short",
+        "staff",
+        "surgical",
+        "tow",
+        "tractor",
+        "transit",
+        "triage",
+        "uber",
+        "ward",
+        "wound",
+    ]
+)
+# First names that are also words in job titles, so "Clay Walker" is still taken for a name.
+_FIRST_NAMES = frozenset(
+    [
+        "archer",
+        "art",
+        "bill",
+        "clay",
+        "diamond",
+        "forest",
+        "justice",
+        "major",
+        "mason",
+        "page",
+        "porter",
+        "ray",
+        "sawyer",
+    ]
 )
 _TITLE = r"""(curriculum\s+vitae | r[eé]sum[eé] | c\.?\s?v | personal\s+(data|details|information)
     | резюме | личные\s+данные | личная\s+информация | персональные\s+данные)\b\W*"""
@@ -214,6 +296,17 @@ def _matches(pattern: re.Pattern[str], line: str, following: str | None) -> bool
     return bool(pattern.search(f"{line} {following}"))
 
 
+@lru_cache
+def _job_words() -> frozenset[str]:
+    """Words from real job titles. "Line Cook" has nothing else in it, and "Maria Cook" does."""
+    titles = [
+        title
+        for job in load_occupation_map().values()
+        for title in (*job["titles"], job["esco_title"] or "")
+    ]
+    return frozenset(re.findall(r"[^\W\d_]+", " ".join(titles).lower())) | _MORE_JOB_WORDS
+
+
 def _name_on_line(line: str) -> str | None:
     """Names signal background without saying anything about ability, so the AI shouldn't see them."""
     if ":" in line or any(char.isdigit() for char in line):
@@ -224,11 +317,13 @@ def _name_on_line(line: str) -> str | None:
     words = candidate.split()
     if not _MIN_NAME_WORDS <= len(words) <= _MAX_NAME_WORDS:
         return None
+    parts = re.findall(r"[^\W\d_]+", candidate.lower())
+    if _job_words().issuperset(parts) and not (len(parts) == 2 and parts[0] in _FIRST_NAMES):
+        return None
     capitalised = 0
-    for index, word in enumerate(words):
+    for word in words:
         lowered = word.lower().rstrip(".")
-        is_surname = lowered in _SURNAME_JOBS and index > 0 and not _BESIDE_A_JOB.search(candidate)
-        if lowered in _NOT_NAME_WORDS and not is_surname:
+        if lowered in _NOT_NAME_WORDS:
             return None
         if lowered in _NAME_PARTICLES:
             continue

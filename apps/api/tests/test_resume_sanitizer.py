@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.extraction import extract_profile
+from app.market_data import load_occupation_map
 from app.parsing import extract_text
 from app.resume_sanitizer import sanitize_resume
 from tests import sample_files
@@ -355,16 +356,53 @@ def test_jobs_beside_a_title_or_with_a_surname_in_them_are_kept(line: str) -> No
     assert sanitize_resume(f"{line}\n{BODY}").text == f"{line}\n{BODY}"
 
 
-def test_real_job_titles_with_a_surname_in_them_are_kept() -> None:
-    path = Path(__file__).parents[1] / "data" / "noc_esco_map.json"
-    titles = [
+@pytest.mark.parametrize("above", ["", "RESUME\n"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Accounting Technician",
+        "ACCOUNTING TECHNICIAN",
+        "Sales Representative",
+        "Sales Representative, Toronto",
+        "Retail Sales Supervisor",
+        "Medical Laboratory Technologist",
+        "Warehouse Worker",
+        "Customer Service Representative",
+        "Carpenter Helper",
+        "Industrial Painter",
+        "Prep Cook",
+        "Triage Nurse",
+        "Tow Truck Driver",
+        "ВЕДУЩИЙ ЭКОНОМИСТ",
+        "Старший Кассир",
+        "РУКОВОДИТЕЛЬ ОТДЕЛА ПРОДАЖ",
+    ],
+)
+def test_a_job_title_at_the_top_is_kept(above: str, line: str) -> None:
+    resume = f"{above}{line}\n{BODY}\n{line} at Acme"
+    assert sanitize_resume(resume).text == resume
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Maria Baker", "John Carpenter", "Emily Stone", "Clay Walker", "Bill Cook", "MASON TURNER"],
+)
+def test_a_surname_that_is_also_a_job_word_is_removed(name: str) -> None:
+    assert sanitize_resume(f"{name}\n{BODY}").text == BODY
+
+
+def test_real_job_titles_at_the_top_are_kept() -> None:
+    titles = {
         title.title()
-        for job in json.loads(path.read_text(encoding="utf-8"))
+        for job in load_occupation_map().values()
         for title in (*job["titles"], job["esco_title"] or "")
-        if {"cook", "driver", "nurse"} & set(title.lower().split())
-    ]
-    assert len(titles) > 20
-    assert [title for title in titles if sanitize_resume(title).text != title] == []
+        # Lines that mention religion are removed as personal details.
+        if title and "religion" not in title
+    }
+    assert len(titles) > 2000
+    lost = {title for title in titles if sanitize_resume(title).text != title}
+    # These read like a first name and a surname, and keeping "Clay Walker" out of the AI matters more.
+    assert lost == {"Art Restorer", "Bill Collector", "Diamond Setter", "Page Compositor"}
 
 
 def test_only_the_first_line_can_be_taken_for_a_name() -> None:
