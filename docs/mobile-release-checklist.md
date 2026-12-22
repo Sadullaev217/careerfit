@@ -68,7 +68,7 @@ Other answers:
 
 - No data is used for tracking, and there's no advertising.
 - Resume text is read by Groq's hosted model in the demo. Groq acts as a service provider, its terms rule
-  out training on the text, and it may log it for up to 30 days. The API can also use a model CareerFit
+  out training on the text, and it keeps no copy while the account's Zero Data Retention is on. The API can also use a model CareerFit
   runs itself (Ollama) or one through OpenRouter, where the text goes to OpenRouter and the model's
   provider. Check which one production uses before answering, and name the provider in the privacy policy
   (see [ai-providers.md](ai-providers.md)).

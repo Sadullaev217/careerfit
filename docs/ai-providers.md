@@ -45,8 +45,10 @@ and require them all; the client rewrites each schema that way, and optional fie
   modified 22 June 2026) doesn't let it train on inputs or outputs without permission. By default it keeps
   neither, but it [may log them](https://console.groq.com/docs/your-data) for up to 30 days, or longer if
   the law requires, to fix errors or investigate abuse, on servers in the United States. Zero Data
-  Retention turns that logging off. The policy and the agreement describe the default, because the API
-  can't check the account's setting. These terms were read on 22 December 2026.
+  Retention turns that logging off. These terms were read on 22 December 2026.
+- **Keep Zero Data Retention on for the demo's Groq account.** The privacy policy and the agreement say it
+  is on, as the owner confirmed on 22 December 2026, and the API can't check it. Before turning it off,
+  change both texts and `POLICY_DATE`.
 - Every OpenRouter request sets `provider.data_collection` to `deny`, so it goes only to providers that, by
   OpenRouter's records, don't collect or train on prompts. This holds even if the account setting is changed.
 - OpenRouter doesn't store prompts unless input/output logging is turned on. It keeps request metadata

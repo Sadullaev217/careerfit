@@ -255,7 +255,7 @@ export const en = {
     aiHosted:
       'An AI model from Baidu, reached through OpenRouter, reads your resume. Neither uses it to train AI models. Baidu may keep it for a while, on servers in China.',
     aiGroq:
-      "An AI model run by Groq, a US company, reads your resume. Groq's terms don't let it train AI models on your resume. Groq normally keeps no copy, but may store one in the United States for up to 30 days, or longer if the law requires, to fix errors or check for abuse.",
+      "An AI model run by Groq, a US company, reads your resume. Groq's terms don't let it train AI models on your resume. We've turned on Groq's Zero Data Retention setting, so it keeps no copy unless the law requires one.",
     aiOther:
       'An AI model reads your resume, which may be sent to the company that runs the model. The Privacy Policy names the company and says what it may keep.',
     personalDetails:

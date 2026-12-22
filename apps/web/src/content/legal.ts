@@ -68,7 +68,7 @@ const privacyEn: LegalDoc = {
       heading: 'How AI reads your resume',
       paragraphs: [
         'Before any AI model sees a resume, we remove the name, contact details, links and lines such as date of birth, gender, nationality, religion, marital status, pronouns, disability, ethnicity and health. Unusual layouts can slip through, so leave out anything you don’t want read.',
-        'This demo reads resumes with an AI model run by Groq, a US company. Groq’s terms don’t let it train AI models on your resume. By default Groq doesn’t keep the text we send or the answers, but it may log them for up to 30 days, or longer if the law requires, to fix errors or investigate suspected abuse. It always keeps usage records, which don’t contain that text. If you’d rather not send your own resume, use the made-up sample resume. If we change the AI provider, we will ask for your agreement again first.',
+        'This demo reads resumes with an AI model run by Groq, a US company. Groq’s terms don’t let it train AI models on your resume. We have turned on Groq’s Zero Data Retention setting, so it doesn’t keep the text we send or the answers unless the law requires it to. It always keeps usage records, which don’t contain that text. If you’d rather not send your own resume, use the made-up sample resume. If we change the AI provider, we will ask for your agreement again first.',
         'Your resume is never used to train AI models, by us or by any provider we use.',
         'The score itself is plain arithmetic, not AI. See How the score works.',
       ],
@@ -129,7 +129,7 @@ const privacyEn: LegalDoc = {
     {
       heading: 'Where data is stored',
       paragraphs: [
-        'Your data is stored in [region of the Supabase project]. Some of the companies above may process it in other countries, under contracts that protect it. Groq may process resume text in the United States and other countries where it or its suppliers operate, and stores any copy it keeps in the United States.',
+        'Your data is stored in [region of the Supabase project]. Some of the companies above may process it in other countries, under contracts that protect it. Groq may process resume text in the United States and other countries where it or its suppliers operate.',
       ],
     },
     {
@@ -186,7 +186,7 @@ const privacyRu: LegalDoc = {
       heading: 'Как ИИ читает ваше резюме',
       paragraphs: [
         'Прежде чем резюме увидит модель ИИ, мы убираем имя, контакты, ссылки и строки вроде даты рождения, пола, гражданства, религии, семейного положения, местоимений, инвалидности, национальности и здоровья. При необычной вёрстке что-то может остаться, поэтому не указывайте то, что не хотите показывать.',
-        'В этом демо резюме читает модель ИИ американской компании Groq. Условия Groq не разрешают ей обучать модели ИИ на вашем резюме. По умолчанию Groq не хранит отправленный текст и ответы, но может записать их в журнал на срок до 30 дней или дольше, если этого требует закон, чтобы исправить ошибки или расследовать возможные злоупотребления. Сведения об использовании сервиса Groq хранит всегда, но этого текста в них нет. Если не хотите отправлять своё резюме, используйте вымышленное резюме-пример. Если мы сменим поставщика ИИ, мы сначала снова спросим ваше согласие.',
+        'В этом демо резюме читает модель ИИ американской компании Groq. Условия Groq не разрешают ей обучать модели ИИ на вашем резюме. Мы включили в Groq режим Zero Data Retention (без хранения данных), поэтому она не хранит отправленный текст и ответы, если этого не требует закон. Сведения об использовании сервиса Groq хранит всегда, но этого текста в них нет. Если не хотите отправлять своё резюме, используйте вымышленное резюме-пример. Если мы сменим поставщика ИИ, мы сначала снова спросим ваше согласие.',
         'Ваше резюме никогда не используется для обучения моделей ИИ ни нами, ни нашими поставщиками.',
         'Сама оценка считается по формуле, без ИИ. См. «Как считается оценка».',
       ],
@@ -247,7 +247,7 @@ const privacyRu: LegalDoc = {
     {
       heading: 'Где хранятся данные',
       paragraphs: [
-        'Ваши данные хранятся в регионе [регион проекта Supabase]. Некоторые из перечисленных компаний могут обрабатывать их в других странах по договорам, которые их защищают. Groq может обрабатывать текст резюме в США и других странах, где работают она или её подрядчики, а копии, если сохраняет их, хранит в США.',
+        'Ваши данные хранятся в регионе [регион проекта Supabase]. Некоторые из перечисленных компаний могут обрабатывать их в других странах по договорам, которые их защищают. Groq может обрабатывать текст резюме в США и других странах, где работают она или её подрядчики.',
       ],
     },
     {
