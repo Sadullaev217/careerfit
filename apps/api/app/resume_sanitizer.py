@@ -7,6 +7,9 @@ only its use as a label or a command counts.
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
+
+from app.market_data import load_occupation_map
 
 _INSTRUCTION = re.compile(
     r"""
@@ -98,72 +101,172 @@ _NOT_NAME_WORDS = frozenset(
     [
         "accountant",
         "administrator",
+        "agent",
         "analyst",
         "architect",
+        "assembler",
         "assistant",
+        "associate",
+        "attendant",
         "attorney",
         "chef",
+        "cleaner",
+        "clerk",
         "consultant",
         "contact",
-        "cook",
         "coordinator",
         "curriculum",
         "cv",
         "designer",
         "developer",
         "director",
-        "driver",
         "education",
         "employment",
         "engineer",
         "experience",
         "history",
+        "inspector",
+        "installer",
+        "instructor",
+        "laborer",
+        "labourer",
         "languages",
         "lawyer",
         "manager",
-        "nurse",
+        "mechanic",
         "objective",
         "officer",
+        "operator",
+        "photographer",
+        "practitioner",
         "profile",
         "programmer",
         "projects",
         "references",
-        "resume",
+        "representative",
+        "researcher",
         "résumé",
+        "resume",
         "scientist",
         "skills",
         "specialist",
         "summary",
+        "supervisor",
         "teacher",
         "technician",
+        "technologist",
+        "therapist",
         "vitae",
         "welder",
         "work",
+        "worker",
+        "администратор",
         "аналитик",
         "бухгалтер",
+        "ведущий",
         "водитель",
         "врач",
+        "главный",
         "директор",
         "инженер",
-        "менеджер",
+        "кассир",
+        "консультант",
         "медсестра",
+        "менеджер",
+        "механик",
+        "младший",
         "навыки",
+        "начальник",
         "образование",
+        "оператор",
         "опыт",
         "повар",
+        "помощник",
         "программист",
+        "продавец",
         "работы",
         "разработчик",
         "резюме",
+        "руководитель",
         "сварщик",
+        "секретарь",
         "специалист",
+        "старший",
         "учитель",
+        "экономист",
+        "электрик",
         "юрист",
     ]
 )
 _MIN_NAME_WORDS = 2
 _MAX_NAME_WORDS = 5
 _MAX_NAME_LINE_WORDS = 10
+# Common in job titles but missing from the occupation file.
+_MORE_JOB_WORDS = frozenset(
+    [
+        "ambulance",
+        "breakfast",
+        "cab",
+        "camp",
+        "charge",
+        "company",
+        "critical",
+        "dialysis",
+        "enrolled",
+        "er",
+        "experienced",
+        "fry",
+        "grill",
+        "hospital",
+        "icu",
+        "infection",
+        "limousine",
+        "lorry",
+        "oncology",
+        "operating",
+        "paediatric",
+        "pediatric",
+        "perioperative",
+        "prep",
+        "psychiatric",
+        "qualified",
+        "scrub",
+        "short",
+        "staff",
+        "surgical",
+        "tow",
+        "tractor",
+        "transit",
+        "triage",
+        "uber",
+        "van",
+        "ward",
+        "wound",
+    ]
+)
+# First names that are also words in job titles, so "Clay Walker" is still taken for a name.
+_FIRST_NAMES = frozenset(
+    [
+        "archer",
+        "art",
+        "bill",
+        "clay",
+        "diamond",
+        "forest",
+        "justice",
+        "major",
+        "mason",
+        "page",
+        "porter",
+        "ray",
+        "sawyer",
+    ]
+)
+_TITLE = r"""(curriculum\s+vitae | r[eé]sum[eé] | c\.?\s?v | personal\s+(data|details|information)
+    | резюме | личные\s+данные | личная\s+информация | персональные\s+данные)\b\W*"""
+_TITLE_BEFORE_NAME = re.compile(rf"^\W*({_TITLE}){{1,2}}((of|for)\s+)?", re.IGNORECASE | re.VERBOSE)
+_TITLE_AFTER_NAME = re.compile(rf"(['’]s?\s+)?\b({_TITLE}){{1,2}}$", re.IGNORECASE | re.VERBOSE)
+_PAGE_NUMBER = re.compile(r"((page|страница|стр) )?\d{1,3}( ((of|из) )?\d{1,3})?")
 
 
 # Short label lines like "Nationality: X" have no end punctuation either, and must not swallow the next line.
@@ -194,6 +297,17 @@ def _matches(pattern: re.Pattern[str], line: str, following: str | None) -> bool
     return bool(pattern.search(f"{line} {following}"))
 
 
+@lru_cache
+def _job_words() -> frozenset[str]:
+    """Words from real job titles. "Line Cook" has nothing else in it, and "Maria Cook" does."""
+    titles = [
+        title
+        for job in load_occupation_map().values()
+        for title in (*job["titles"], job["esco_title"] or "")
+    ]
+    return frozenset(re.findall(r"[^\W\d_]+", " ".join(titles).lower())) | _MORE_JOB_WORDS
+
+
 def _name_on_line(line: str) -> str | None:
     """Names signal background without saying anything about ability, so the AI shouldn't see them."""
     if ":" in line or any(char.isdigit() for char in line):
@@ -204,12 +318,16 @@ def _name_on_line(line: str) -> str | None:
     words = candidate.split()
     if not _MIN_NAME_WORDS <= len(words) <= _MAX_NAME_WORDS:
         return None
+    parts = re.findall(r"[^\W\d_]+", candidate.lower())
+    if _job_words().issuperset(parts) and not (len(parts) == 2 and parts[0] in _FIRST_NAMES):
+        return None
     capitalised = 0
     for word in words:
         lowered = word.lower().rstrip(".")
         if lowered in _NOT_NAME_WORDS:
             return None
-        if lowered in _NAME_PARTICLES:
+        # Capitalised, these are names of their own, as in "Anna Le" and "Ben Carter".
+        if lowered in _NAME_PARTICLES and word[0].islower():
             continue
         if not _NAME_WORD.match(word) or not word[0].isupper():
             return None
@@ -217,16 +335,25 @@ def _name_on_line(line: str) -> str | None:
     return candidate if capitalised >= _MIN_NAME_WORDS else None
 
 
+def _without_title(line: str) -> str:
+    line = _TITLE_BEFORE_NAME.sub("", line)
+    after = _TITLE_AFTER_NAME.search(line)
+    return line[: after.start()].rstrip(" |•·,:(-–—") if after else line
+
+
 def _without_name(lines: list[str]) -> tuple[list[str], int]:
     for index, line in enumerate(lines):
-        if not line.strip():
+        rest = _without_title(line)
+        words = " ".join(re.findall(r"[^\W_]+", rest.lower()))
+        # Only a line that is nothing but a title or page number is skipped, so this stops before the work history.
+        if not words or _PAGE_NUMBER.fullmatch(words):
             continue
-        name = _name_on_line(line.strip())
+        name = _name_on_line(rest.strip())
         if name is None:
             return lines, 0
         # It can come back later in a page footer or sign-off.
         pattern = re.compile(re.escape(name), re.IGNORECASE)
-        return [pattern.sub("", other) for other in lines[index + 1 :]], 1
+        return lines[:index] + [pattern.sub("", other) for other in lines[index + 1 :]], 1
     return lines, 0
 
 
