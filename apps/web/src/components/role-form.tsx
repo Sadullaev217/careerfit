@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { startTransition, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiErrorCode, type Document } from '@careerfit/shared';
@@ -75,7 +75,12 @@ export function RoleForm({
         region,
         language: locale,
       });
-      router.push(path(`/analyses/${analysisId}`));
+      // Next.js hides this page instead of removing it, so the form has to be ready for the next visit.
+      // Inside one transition, the button stays disabled until the result page is showing.
+      startTransition(() => {
+        router.push(path(`/analyses/${analysisId}`));
+        setBusy(false);
+      });
     } catch (err) {
       setLimitReached(apiErrorCode(err) === 'limit_reached');
       setError(apiErrorText(i18n, err, 'role.startFailed'));
