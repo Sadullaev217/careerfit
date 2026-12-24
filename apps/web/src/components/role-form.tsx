@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useMemo, useState, type FormEvent } from 'react';
+import { startTransition, useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiErrorCode, type Document } from '@careerfit/shared';
@@ -57,6 +57,16 @@ export function RoleForm({
       resume.extractionStatus === 'running',
   );
   const documentId = picked ?? ready[0]?.id ?? null;
+
+  // Next.js hides this page instead of removing it, and runs this when it does. Without it, an old message is
+  // still here on the next visit, and an old limit still blocks the form.
+  useLayoutEffect(
+    () => () => {
+      setError(null);
+      setLimitReached(false);
+    },
+    [],
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
