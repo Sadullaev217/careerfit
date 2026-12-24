@@ -8,6 +8,7 @@ only its use as a label or a command counts.
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import islice
 
 from app.market_data import load_occupation_map
 from app.market_lookup import REGIONS
@@ -97,8 +98,35 @@ _NAME_PARTICLES = frozenset(
         "von",
     ]
 )
-# A heading or a job title on the first line isn't a name. Missing one here only loses that line.
-_NOT_NAME_WORDS = frozenset(
+# A heading or a job title on the first line isn't a name.
+_HEADING_WORDS = frozenset(
+    [
+        "contact",
+        "curriculum",
+        "cv",
+        "education",
+        "employment",
+        "experience",
+        "history",
+        "languages",
+        "objective",
+        "profile",
+        "projects",
+        "references",
+        "résumé",
+        "resume",
+        "skills",
+        "summary",
+        "vitae",
+        "work",
+        "навыки",
+        "образование",
+        "опыт",
+        "работы",
+        "резюме",
+    ]
+)
+_JOB_NOUNS = frozenset(
     [
         "accountant",
         "administrator",
@@ -114,52 +142,43 @@ _NOT_NAME_WORDS = frozenset(
         "cleaner",
         "clerk",
         "consultant",
-        "contact",
         "coordinator",
-        "curriculum",
-        "cv",
         "designer",
         "developer",
         "director",
-        "education",
-        "employment",
         "engineer",
-        "experience",
-        "history",
+        "fellow",
+        "fighter",
         "inspector",
         "installer",
         "instructor",
         "laborer",
         "labourer",
-        "languages",
         "lawyer",
+        "lead",
         "manager",
         "mechanic",
-        "objective",
         "officer",
         "operator",
+        "owner",
+        "partner",
         "photographer",
         "practitioner",
-        "profile",
         "programmer",
-        "projects",
-        "references",
+        "recruiter",
         "representative",
         "researcher",
-        "résumé",
-        "resume",
         "scientist",
-        "skills",
+        "scrum",
         "specialist",
-        "summary",
+        "student",
         "supervisor",
+        "support",
         "teacher",
         "technician",
         "technologist",
         "therapist",
-        "vitae",
         "welder",
-        "work",
         "worker",
         "администратор",
         "аналитик",
@@ -176,18 +195,13 @@ _NOT_NAME_WORDS = frozenset(
         "менеджер",
         "механик",
         "младший",
-        "навыки",
         "начальник",
-        "образование",
         "оператор",
-        "опыт",
         "повар",
         "помощник",
         "программист",
         "продавец",
-        "работы",
         "разработчик",
-        "резюме",
         "руководитель",
         "сварщик",
         "секретарь",
@@ -269,6 +283,7 @@ _TITLE = r"""(curriculum\s+vitae | r[eé]sum[eé] | c\.?\s?v | personal\s+(data|
 _TITLE_BEFORE_NAME = re.compile(rf"^\W*({_TITLE}){{1,2}}((of|for)\s+)?", re.IGNORECASE | re.VERBOSE)
 _TITLE_AFTER_NAME = re.compile(rf"(['’]s?\s+)?\b({_TITLE}){{1,2}}$", re.IGNORECASE | re.VERBOSE)
 _PAGE_NUMBER = re.compile(r"\d{1,3}")
+_DATE_RANGE = re.compile(r"\b(19|20)\d{2}\s*[-–—]")
 # Surnames that are also words in job titles, so "Baker, John" can be told from "Actuary, Walmart".
 _SURNAMES = frozenset(
     [
@@ -350,28 +365,53 @@ def _matches(pattern: re.Pattern[str], line: str, following: str | None) -> bool
     return bool(pattern.search(f"{line} {following}"))
 
 
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W\d_]+", text.lower())
+
+
+@lru_cache
+def _real_job_titles() -> list[str]:
+    jobs = load_occupation_map().values()
+    return [title for job in jobs for title in (*job["titles"], job["esco_title"]) if title]
+
+
 @lru_cache
 def _job_words() -> frozenset[str]:
     """Words from real job titles. "Line Cook" has nothing else in it, and "Maria Cook" does."""
-    titles = [
-        title
-        for job in load_occupation_map().values()
-        for title in (*job["titles"], job["esco_title"] or "")
-    ]
-    return frozenset(re.findall(r"[^\W\d_]+", " ".join(titles).lower())) | _MORE_JOB_WORDS
+    return frozenset(_words(" ".join(_real_job_titles()))) | _MORE_JOB_WORDS
+
+
+def _last_word(job_title: str) -> str:
+    """The word before any bracket or detail, so "nurse" in "Registered Nurse (RN), ICU"."""
+    return next(reversed(_words(re.split(r"[(|•·,]|\s[-–—]\s", job_title)[0])), "")
+
+
+@lru_cache
+def _job_nouns() -> frozenset[str]:
+    """The last words of real job titles. "Nurse" is one, and "education" and "management" aren't."""
+    return frozenset(map(_last_word, _real_job_titles())) - {""}
+
+
+def _is_job_title(line: str) -> bool:
+    """Whether a line is only a job title, or a job title and a detail like "ICU"."""
+    if ":" in line or any(char.isdigit() for char in line) or len(line.split()) > _MAX_NAME_LINE_WORDS:
+        return False
+    title, *details = _NAME_SEPARATORS.split(line, maxsplit=1)
+    is_job = _last_word(title) in _job_nouns() or not _JOB_NOUNS.isdisjoint(_words(title))
+    return is_job and _job_words().issuperset(_words(" ".join(details)))
 
 
 def _is_name(candidate: str) -> bool:
     words = candidate.split()
     if not _MIN_NAME_WORDS <= len(words) <= _MAX_NAME_WORDS:
         return False
-    parts = re.findall(r"[^\W\d_]+", candidate.lower())
+    parts = _words(candidate)
     if _job_words().issuperset(parts) and not (len(parts) == 2 and parts[0] in _FIRST_NAMES):
         return False
     capitalised = 0
     for word in words:
         lowered = word.lower().rstrip(".")
-        if lowered in _NOT_NAME_WORDS:
+        if lowered in _HEADING_WORDS or lowered in _JOB_NOUNS:
             return False
         # Capitalised, these are names of their own, as in "Anna Le" and "Ben Carter".
         if lowered in _NAME_PARTICLES and word[0].islower():
@@ -388,7 +428,7 @@ def _is_surname_first(surname: str, given: str) -> bool:
         return False
     # With two words after it, as in "Nurse, Lakeview Hospital", even one of the surnames is taken for a job.
     one_word_given = len(re.findall(r"[^\W\d_]{2,}", given)) <= 1
-    if _job_words().issuperset(re.findall(r"[^\W\d_]+", surname.lower())) and not (
+    if _job_words().issuperset(_words(surname)) and not (
         surname.lower() in _SURNAMES and one_word_given
     ):
         return False
@@ -414,6 +454,15 @@ def _names_on_line(line: str) -> list[str]:
     return []
 
 
+def _names_after_job_title(line: str) -> list[str]:
+    """Like _names_on_line, but an employer or a place is as likely here, as in "Northwind Systems"."""
+    names = _names_on_line(line)
+    if not names or names[0].lower() in _PLACES:
+        return []
+    words = set(_words(names[0])) - _SURNAMES - _FIRST_NAMES - _NAME_PARTICLES
+    return names if words.isdisjoint(_job_words()) else []
+
+
 def _without_title(line: str) -> str:
     line = _TITLE_BEFORE_NAME.sub("", line)
     after = _TITLE_AFTER_NAME.search(line)
@@ -421,18 +470,31 @@ def _without_title(line: str) -> str:
 
 
 def _without_name(lines: list[str]) -> tuple[list[str], int]:
+    below_job_title = False
     for index, line in enumerate(lines):
-        rest = _without_title(line)
+        rest = _without_title(line).strip()
         words = " ".join(re.findall(r"[^\W_]+", rest.lower()))
-        # Only a line that is nothing but a title or page number is skipped, so this stops before the work history.
+        # Only a title, page number or job title is skipped, so this stops before the work history.
         if not words or _PAGE_NUMBER.fullmatch(words):
             continue
-        names = _names_on_line(rest.strip())
+        names = _names_after_job_title(rest) if below_job_title else _names_on_line(rest)
+        beside_job_title = False
         if not names:
+            for cut in islice(_NAME_SEPARATORS.finditer(rest), 3):
+                if _is_job_title(rest[: cut.start()]):
+                    names = names or _names_after_job_title(rest[cut.end() :].strip())
+            beside_job_title = bool(names)
+        if names:
+            following = next(filter(str.strip, lines[index + 1 :]), "")
+            if (below_job_title or beside_job_title) and _DATE_RANGE.search(following):
+                return lines, 0  # A job, its employer and its dates.
+            first_kept = index if beside_job_title else index + 1
+            # It can come back later in a page footer or sign-off.
+            pattern = re.compile("|".join(map(re.escape, names)), re.IGNORECASE)
+            return lines[:index] + [pattern.sub("", other) for other in lines[first_kept:]], 1
+        if not _is_job_title(rest):
             return lines, 0
-        # It can come back later in a page footer or sign-off.
-        pattern = re.compile("|".join(map(re.escape, names)), re.IGNORECASE)
-        return lines[:index] + [pattern.sub("", other) for other in lines[index + 1 :]], 1
+        below_job_title = True
     return lines, 0
 
 
