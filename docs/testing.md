@@ -21,6 +21,9 @@ and deletes the account. It creates the account through Supabase's admin API, so
 
 Use a local or test project only, never production. Without them the journey test is skipped.
 
+`second-analysis.spec.ts` needs the same two variables to sign in. It answers the API's requests itself, so it uses no
+job data and no AI.
+
 Run against your dev servers:
 
 1. Start the API with the demo model, which answers instantly with a made-up profile:
