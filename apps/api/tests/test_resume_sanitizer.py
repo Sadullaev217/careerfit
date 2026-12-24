@@ -327,7 +327,7 @@ def test_the_name_is_removed_below_a_title_or_page_number(above: str, name: str)
         "Resume\nSummary: experienced nurse\nLakeview Hospital",
         "Page 1 of 2\nNurse at Lakeview\nToronto College",
         "Page 1 of 2 Registered Nurse\nLakeview Hospital",
-        "Резюме\nГлавный бухгалтер\nСеверный Ветер",
+        "Резюме\nГлавный бухгалтер\nООО «Северный Ветер»",
         "Резюме\nОпыт работы\nСеверный Ветер\nИнженер",
         "Страница 1 из 2\nОбразование\nМосковский Университет",
     ],
@@ -405,6 +405,9 @@ def test_jobs_beside_a_title_or_with_a_surname_in_them_are_kept(line: str) -> No
         "Carpenter Helper",
         "Industrial Painter",
         "Prep Cook",
+        "Product Owner",
+        "Scrum Master",
+        "Graduate Student",
         "Triage Nurse",
         "Tow Truck Driver",
         "Van Driver",
@@ -439,6 +442,79 @@ def test_real_job_titles_at_the_top_are_kept() -> None:
     lost = {title for title in titles if sanitize_resume(title).text != title}
     # These read like a first name and a surname, and keeping "Clay Walker" out of the AI matters more.
     assert lost == {"Art Restorer", "Bill Collector", "Diamond Setter", "Page Compositor"}
+
+
+@pytest.mark.parametrize("above", ["", "RESUME\n", "Page 1 of 2\n\n"])
+@pytest.mark.parametrize(
+    ("title", "name"),
+    [
+        ("Registered Nurse", "Maria Santos"),
+        ("REGISTERED NURSE", "MARIA SANTOS"),
+        ("Registered Nurse (RN)", "Santos, Maria"),
+        ("Registered Nurse - ICU", "Maria Santos"),
+        ("Senior Backend Engineer", "Anna Le"),
+        ("Line Cook", "Emily Stone"),
+        ("Director of Education", "Clay Walker"),
+        ("Registered Nurse\nCase Manager", "Maria Santos"),
+        ("Product Owner", "Maria Santos"),
+        ("Technical Recruiter", "Maria Santos"),
+        ("Медсестра", "Иванова Анна Сергеевна"),
+        ("Менеджер по продажам", "Иванова Анна"),
+    ],
+)
+def test_the_name_is_removed_below_a_job_title(above: str, title: str, name: str) -> None:
+    result = sanitize_resume(f"{above}{title}\n\n{name}\n{BODY}\nSigned, {name}")
+    assert result.text == f"{above}{title}\n\n{BODY}\nSigned, "
+    assert result.personal_lines_removed == 1
+
+
+@pytest.mark.parametrize(
+    ("line", "kept"),
+    [
+        ("Registered Nurse - Maria Santos", "Registered Nurse - "),
+        ("Registered Nurse | Maria Santos", "Registered Nurse | "),
+        ("Registered Nurse, Maria Santos", "Registered Nurse, "),
+        ("Registered Nurse (RN) – Maria Santos", "Registered Nurse (RN) – "),
+        ("Registered Nurse - Santos, Maria", "Registered Nurse - "),
+        ("Registered Nurse | Maria Santos | Toronto", "Registered Nurse |  | Toronto"),
+        ("Registered Nurse | Maria Santos | maria@example.com", "Registered Nurse | "),
+        ("Administrative Assistant - Medical - Maria Santos", "Administrative Assistant - Medical - "),
+        ("Resume - Line Cook - Maria Santos", "Resume - Line Cook - "),
+        ("Медсестра - Иванова Анна", "Медсестра - "),
+    ],
+)
+def test_the_name_is_removed_beside_a_job_title(line: str, kept: str) -> None:
+    result = sanitize_resume(f"{line}\n{BODY}\nSigned, Maria Santos, Иванова Анна")
+    assert result.text.startswith(f"{kept}\n{BODY}\nSigned, ")
+    assert result.personal_lines_removed == 1
+
+
+@pytest.mark.parametrize(
+    "resume",
+    [
+        "Registered Nurse\nLakeview Hospital",
+        "Software Developer\nNorthwind Systems",
+        "Software Developer - Machine Learning",
+        "Software Developer, Northwind Systems",
+        "Software Developer at Northwind Traders",
+        "Registered Nurse | British Columbia",
+        "Registered Nurse\nNova Scotia",
+        "Registered Nurse, Boston Hospital\nJordan Lee",
+        "Registered Nurse 2019 - 2021\nJordan Lee",
+        "Financial Analyst\nGoldman Sachs\nMarch 2019 - Present",
+        "Financial Analyst, Goldman Sachs\n\n2019–2021",
+        "Аналитик\nСеверный Ветер\n2019 — 2021",
+        "Summary: experienced nurse\nJordan Lee",
+        "Education\nJordan Lee",
+        "Customer Service\nJordan Lee",
+        "Professional Development\nJordan Lee",
+        "Образование\nСеверный Ветер",
+    ],
+)
+def test_employers_and_places_after_a_job_title_are_kept(resume: str) -> None:
+    result = sanitize_resume(f"{resume}\n{BODY}")
+    assert result.text == f"{resume}\n{BODY}"
+    assert result.personal_lines_removed == 0
 
 
 def test_only_the_first_line_can_be_taken_for_a_name() -> None:
